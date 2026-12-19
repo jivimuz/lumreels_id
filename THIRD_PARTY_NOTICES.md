@@ -14,7 +14,7 @@ It depends on the third-party software below. These packages are **not bundled i
 | [zod](https://zod.dev) | Schema validation | MIT |
 | [@fontsource/*](https://fontsource.org) (25 families) | Fonts copied into `engine/fonts` at install | SIL Open Font License 1.1 (fonts), MIT (packaging) |
 | [Kokoro-82M](https://huggingface.co/hexgrad/Kokoro-82M) via `pip install kokoro` | Optional English voices | Apache-2.0 |
-| VieNeu via `pip install vieneu` | Optional Vietnamese voices | Apache-2.0 (package); model weights per their model card |
+| VieNeu via `pip install vieneu` | Optional Bahasa Indonesia voices | Apache-2.0 (package); model weights per their model card |
 | [edge-tts](https://github.com/rany2/edge-tts) | Optional online voice fallback (uses Microsoft's online TTS service) | LGPL-3.0 (package); service subject to Microsoft's terms |
 | ffmpeg, Google Chrome | Installed separately by the user | Their own licenses |
 | Edit video (`node edit/setup.mjs`, into `edit/.venv`): [faster-whisper](https://github.com/SYSTRAN/faster-whisper), [CTranslate2](https://github.com/OpenNMT/CTranslate2) | Speech to text with word times | MIT |
@@ -24,7 +24,7 @@ It depends on the third-party software below. These packages are **not bundled i
 | Edit video: [ONNX Runtime](https://github.com/microsoft/onnxruntime) (pulled in by faster-whisper) | Voice activity model runtime | MIT |
 | Edit video: [Matplotlib](https://matplotlib.org) (pulled in by MediaPipe) | Not used directly | Matplotlib License (PSF-based, BSD-compatible) |
 | Edit video, GPU only: `nvidia-cublas-cu12`, `nvidia-cudnn-cu12` | CUDA libraries for whisper on NVIDIA GPUs | NVIDIA proprietary license (redistribution terms of the CUDA/cuDNN EULA) |
-| Edit video model: [Whisper large-v3](https://huggingface.co/Systran/faster-whisper-large-v3) (CTranslate2 conversion of OpenAI Whisper) | Vietnamese transcription | MIT |
+| Edit video model: [Whisper large-v3](https://huggingface.co/Systran/faster-whisper-large-v3) (CTranslate2 conversion of OpenAI Whisper) | Bahasa Indonesia transcription | MIT |
 | Edit video models: MediaPipe BlazeFace short range, Selfie Segmenter, Selfie Multiclass 256×256, Face Landmarker (fetched into `edit/askeditor/models/`, SHA-256 pinned) | Face and person | Apache-2.0 (model cards) |
 
 ## Files in this repository that are not MIT

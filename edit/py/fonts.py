@@ -1,5 +1,5 @@
 """Builds Be Vietnam Pro TTF files (600, 700, 800) for the draft captions, by joining LumReels' own
-woff2 subsets (latin, latin-ext, vietnamese) from engine/fonts with fontTools. PIL needs one file
+woff2 subsets (latin, latin-ext, Bahasa Indonesia) from engine/fonts with fontTools. PIL needs one file
 per face; the subsets split the letters across three.
 
     python fonts.py <engine/fonts> <out dir>

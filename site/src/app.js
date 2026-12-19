@@ -11,7 +11,7 @@
   const hero = $('#hero-video');
   if (hero && reduce) { hero.removeAttribute('autoplay'); hero.pause(); hero.controls = true; }
 
-  // ---------- video thẻ: chỉ gắn src khi gần màn hình, chỉ phát khi rê/chạm ----------
+  // ---------- video kartu: hanya pasang src saat mendekati layar, hanya putar saat hover/sentuh ----------
   const cards = $$('.card-media');
   let current = null;
   const attach = (box) => {
@@ -24,7 +24,7 @@
     const v = $('video', box);
     v.pause();
     box.classList.remove('is-playing');
-    $('.play', box).setAttribute('aria-label', 'Phát mẫu #' + box.dataset.id);
+    $('.play', box).setAttribute('aria-label', 'Putar template #' + box.dataset.id);
     if (current === box) current = null;
   };
   const start = (box) => {
@@ -33,7 +33,7 @@
     current = box;
     const p = v.play();
     box.classList.add('is-playing');
-    $('.play', box).setAttribute('aria-label', 'Dừng mẫu #' + box.dataset.id);
+    $('.play', box).setAttribute('aria-label', 'Hentikan template #' + box.dataset.id);
     if (p && p.catch) p.catch(() => stop(box));
   };
   if ('IntersectionObserver' in window) {
@@ -56,7 +56,7 @@
     });
   }
 
-  // ---------- lọc ----------
+  // ---------- filter ----------
   const state = { group: 'all', tech: 'all' };
   const items = $$('.card');
   const empty = $('#empty');
@@ -88,17 +88,17 @@
     apply();
   });
 
-  // ---------- hộp chi tiết ----------
+  // ---------- dialog detail ----------
   const sheet = $('#sheet');
   const sv = $('#sheet-video');
   function openSheet(id) {
     const d = data[id];
     if (!d || !sheet || typeof sheet.showModal !== 'function') return;
     if (current) stop(current);
-    $('#sheet-id').textContent = 'Mẫu #' + id;
+    $('#sheet-id').textContent = 'Template #' + id;
     $('#sheet-title').textContent = d.name;
     $('#sheet-tags').replaceChildren(...d.tags.map((t) => Object.assign(document.createElement('span'), { textContent: t })));
-    $('#sheet-script').textContent = d.script || '(Chưa có kịch bản)';
+    $('#sheet-script').textContent = d.script || '(Belum ada naskah)';
     const v = d.v ? '?v=' + d.v : '';
     sv.poster = 'media/' + id + '.webp' + v;
     sv.src = 'media/' + id + '.mp4' + v;

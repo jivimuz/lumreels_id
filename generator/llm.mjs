@@ -1,16 +1,16 @@
-// Nhà cung cấp AI cho chế độ "api" (dựng cảnh, soát, viết lại kịch bản, lời đọc, viết guidance nháp).
-// 3 loại:
-//   anthropic             — mặc định, như trước: @anthropic-ai/sdk + ANTHROPIC_API_KEY (khoá trong app > env > .env, xem config.mjs).
-//   anthropic-compatible  — @anthropic-ai/sdk với baseURL tuỳ chỉnh (SDK gửi khoá ở Authorization: Bearer).
-//   openai-compatible     — POST <baseURL>/chat/completions bằng node:http(s) (không thêm thư viện, không stream,
-//                            không dính headersTimeout 300 s của fetch). Đổi tin nhắn text+ảnh sang dạng OpenAI và
-//                            trả lại đúng hình code đang đọc: { content:[{type:'text',text}], usage:{input_tokens,output_tokens}, stop_reason }.
-// Cài đặt: màn "Kiểm tra máy" (~/.lumreels/credentials.json, xem user-key.mjs) thắng biến môi trường LLM_* (.env.example).
-// An toàn:
-//   - base URL chỉ http(s), http chỉ cho localhost/127.0.0.1/[::1]; không theo chuyển hướng 3xx (khoá không đi sang host khác);
-//   - mỗi nhà cung cấp 1 khoá, gắn với origin lúc lưu (khoá trong app) hoặc origin của LLM_BASE_URL/preset (khoá .env):
-//     base URL lệch origin đó thì KHÔNG gửi khoá;
-//   - khoá không bao giờ vào log / response / câu lỗi; ANTHROPIC_CUSTOM_HEADERS / ANTHROPIC_AUTH_TOKEN không đi tới host tuỳ chỉnh.
+// Penyedia AI untuk mode "api" (pembuatan adegan, tinjauan, tulis ulang naskah, narasi, draf guidance).
+// 3 jenis:
+//   anthropic             — default: @anthropic-ai/sdk + ANTHROPIC_API_KEY (kunci di aplikasi > env > .env, lihat config.mjs).
+//   anthropic-compatible  — @anthropic-ai/sdk dengan baseURL kustom (SDK mengirim kunci di Authorization: Bearer).
+//   openai-compatible     — POST <baseURL>/chat/completions memakai node:http(s) (tanpa dependensi tambahan, tanpa stream,
+//                            bebas headersTimeout 300 dtk dari fetch). Konversi pesan teks+gambar ke format OpenAI dan
+//                            kembalikan format standar: { content:[{type:'text',text}], usage:{input_tokens,output_tokens}, stop_reason }.
+// Pengaturan: layar "Pemeriksaan mesin" (~/.lumreels/credentials.json, lihat user-key.mjs) menimpa variabel env LLM_* (.env.example).
+// Keamanan:
+//   - base URL hanya http(s), http hanya untuk localhost/127.0.0.1/[::1]; jangan ikuti redirect 3xx (kunci tidak dikirim ke host lain);
+//   - tiap penyedia 1 kunci, diikat ke origin saat disimpan (kunci aplikasi) atau origin LLM_BASE_URL/preset (kunci .env):
+//     jika base URL berbeda origin, JANGAN kirim kunci;
+//   - kunci tidak pernah masuk log / respons / pesan galat; ANTHROPIC_CUSTOM_HEADERS / ANTHROPIC_AUTH_TOKEN tidak dikirim ke host kustom.
 import http from 'node:http';
 import https from 'node:https';
 import crypto from 'node:crypto';
@@ -21,37 +21,37 @@ import {
   providerKeyShapeOk, keyHint, markKeyRejected, cachedCheck, anthropicBaseURL, credCorruption,
 } from './user-key.mjs';
 
-// Khoá của LLM_API_KEY (env/.env): giữ trong bộ nhớ rồi xoá khỏi process.env để không lọt sang tiến trình con (Claude Code, python…).
+// Kunci LLM_API_KEY (env/.env): simpan di memori lalu hapus dari process.env agar tidak bocor ke proses anak (Claude Code, python…).
 const ENV_KEY = String(process.env.LLM_API_KEY || '').trim();
 delete process.env.LLM_API_KEY;
 
 export const KINDS = ['anthropic', 'anthropic-compatible', 'openai-compatible'];
 
-// Preset điền sẵn (người dùng sửa được base URL, model, giá). URL lấy từ tài liệu chính thức (xem lúc 2026-12).
-// maxTokens = trần token ra mặc định mỗi lượt (dựng cảnh xin 64000; nhiều máy chủ OpenAI-compatible từ chối số đó).
-// Máy chủ vẫn báo vượt trần thì llm.mjs tự hạ và thử lại (xem openaiMessage), nên số này chỉ là điểm xuất phát an toàn.
+// Preset siap pakai (base URL, model, harga dapat diubah pengguna). URL dari dokumentasi resmi (2026-12).
+// maxTokens = batas token keluaran default per panggilan (pembuatan adegan meminta 64000; banyak server OpenAI-compatible menolaknya).
+// Jika server tetap menolak karena melewati batas, llm.mjs otomatis menurunkan dan mencoba ulang.
 export const PRESETS = {
   anthropic: { label: 'Anthropic', kind: 'anthropic', baseURL: 'https://api.anthropic.com', docs: 'https://console.anthropic.com/settings/keys' },
   // https://openrouter.ai/docs/quickstart + /docs/api/reference/overview: baseURL https://openrouter.ai/api/v1, POST /api/v1/chat/completions
   openrouter: { label: 'OpenRouter', kind: 'openai-compatible', baseURL: 'https://openrouter.ai/api/v1', vision: true, maxTokens: 32000, docs: 'https://openrouter.ai/keys' },
-  // https://api-docs.deepseek.com/: base_url https://api.deepseek.com (OpenAI). Model hiện tại: deepseek-v4-pro, deepseek-flash (không nhận ảnh).
+  // https://api-docs.deepseek.com/: base_url https://api.deepseek.com (OpenAI). Model saat ini: deepseek-v4-pro, deepseek-flash (tanpa gambar).
   deepseek: { label: 'DeepSeek', kind: 'openai-compatible', baseURL: 'https://api.deepseek.com', vision: false, maxTokens: 8192, modelHint: 'deepseek-v4-pro', docs: 'https://platform.deepseek.com/api_keys' },
   // https://ai.google.dev/gemini-api/docs/openai (→ aistudio.google.com/docs/openai): base_url https://generativelanguage.googleapis.com/v1beta/openai/
   gemini: { label: 'Gemini', kind: 'openai-compatible', baseURL: 'https://generativelanguage.googleapis.com/v1beta/openai', vision: true, maxTokens: 32000, modelHint: 'gemini-3.8-flash', docs: 'https://aistudio.google.com/apikey' },
-  // https://docs.ollama.com/api/openai-compatibility: base_url http://localhost:11434/v1/ (máy local bỏ qua khoá)
+  // https://docs.ollama.com/api/openai-compatibility: base_url http://localhost:11434/v1/ (mesin lokal mengabaikan kunci)
   ollama: { label: 'Ollama', kind: 'openai-compatible', baseURL: 'http://localhost:11434/v1', vision: false, maxTokens: 16384, local: true, docs: 'https://docs.ollama.com/api/openai-compatibility' },
   // https://lmstudio.ai/docs/developer/openai-compat: base_url http://localhost:1234/v1
   lmstudio: { label: 'LM Studio', kind: 'openai-compatible', baseURL: 'http://localhost:1234/v1', vision: false, maxTokens: 16384, local: true, docs: 'https://lmstudio.ai/docs/developer/openai-compat' },
   custom: { label: 'Custom', kind: 'openai-compatible', baseURL: '', vision: true, maxTokens: 32000 },
 };
 export const PROVIDER_IDS = Object.keys(PRESETS);
-/** Id nhà cung cấp hợp lệ (chỉ khoá RIÊNG của PRESETS: 'constructor', '__proto__'… không lọt). */
+/** Id penyedia valid (hanya kunci milik PRESETS). */
 export const isProvider = (id) => typeof id === 'string' && Object.hasOwn(PRESETS, id);
 
 const LOCAL_HOSTS = new Set(['localhost', '127.0.0.1', '[::1]', '::1']);
 const MODEL_RE = /^[\w.:/@~+-]{1,200}$/;
-const MAX_BODY = 32 * 1024 * 1024; // trần kích thước phản hồi (cả nhánh SDK stream)
-const OTHER_TIMEOUT_MS = 20 * 60 * 1000; // nhà cung cấp khác: 20 phút (dựng cảnh không stream); Anthropic giữ mặc định SDK (600 s)
+const MAX_BODY = 32 * 1024 * 1024; // batas ukuran respons (termasuk cabang stream SDK)
+const OTHER_TIMEOUT_MS = 20 * 60 * 1000; // penyedia lain: 20 menit (non-stream); Anthropic tetap default SDK (600 dtk)
 const fp = (k) => crypto.createHash('sha256').update(String(k)).digest('hex').slice(0, 16);
 const int0 = (n) => Math.max(0, Math.trunc(Number(n) || 0));
 
@@ -62,25 +62,25 @@ export class LLMError extends Error {
     this.status = status;
     this.code = code;
     this.provider = provider;
-    this.detail = detail; // câu máy chủ trả (đã lọc khoá)
+    this.detail = detail; // pesan dari server (kunci sudah disaring)
   }
 }
 
-/** Kiểm + chuẩn hoá base URL. Trả { url, origin, local } hoặc ném LLMError code 'bad_url' (câu tiếng Việt). */
+/** Validasi + normalisasi base URL. Kembalikan { url, origin, local } atau lempar LLMError kode 'bad_url'. */
 export function validateBaseURL(raw) {
   const s = String(raw || '').trim();
   let u;
-  try { u = new URL(s); } catch { throw new LLMError('Base URL không hợp lệ: cần dạng https://ten-mien/duong-dan.', { code: 'bad_url' }); }
-  if (u.protocol !== 'https:' && u.protocol !== 'http:') throw new LLMError('Base URL chỉ nhận http:// hoặc https://.', { code: 'bad_url' });
+  try { u = new URL(s); } catch { throw new LLMError('Base URL tidak valid: harus berformat https://domain/path.', { code: 'bad_url' }); }
+  if (u.protocol !== 'https:' && u.protocol !== 'http:') throw new LLMError('Base URL hanya menerima http:// atau https://.', { code: 'bad_url' });
   const local = LOCAL_HOSTS.has(u.hostname);
-  if (u.protocol === 'http:' && !local) throw new LLMError('http:// chỉ dùng cho máy này (localhost / 127.0.0.1). Máy chủ ngoài phải dùng https://.', { code: 'bad_url' });
-  if (u.username || u.password) throw new LLMError('Base URL không được chứa tên đăng nhập/mật khẩu. Dán khoá vào ô Khoá API.', { code: 'bad_url' });
-  if (u.search || u.hash) throw new LLMError('Base URL không được có ?… hoặc #… (khoá dán vào ô Khoá API, không để trong URL).', { code: 'bad_url' });
+  if (u.protocol === 'http:' && !local) throw new LLMError('http:// hanya untuk mesin lokal (localhost / 127.0.0.1). Server eksternal wajib https://.', { code: 'bad_url' });
+  if (u.username || u.password) throw new LLMError('Base URL tidak boleh memuat username/password. Tempel kunci di kolom Kunci API.', { code: 'bad_url' });
+  if (u.search || u.hash) throw new LLMError('Base URL tidak boleh memuat ?… atau #… (masukkan kunci di kolom Kunci API, bukan di URL).', { code: 'bad_url' });
   const url = (u.origin + u.pathname).replace(/\/+$/, '');
   return { url, origin: u.origin, local, host: u.host };
 }
 const originOf = (url) => { try { return validateBaseURL(url).origin; } catch { return null; } };
-/** Địa chỉ IP mạng nội bộ / link-local (chỉ IP viết thẳng trong URL). */
+/** Alamat IP jaringan internal / link-local. */
 export function isPrivateHost(hostname) {
   const h = String(hostname || '').replace(/^\[|\]$/g, '').toLowerCase();
   const m = /^(\d+)\.(\d+)\.(\d+)\.(\d+)$/.exec(h);
@@ -91,7 +91,7 @@ export function isPrivateHost(hostname) {
   return /^(fc|fd)[0-9a-f]{2}:/.test(h) || /^fe[89ab][0-9a-f]:/.test(h);
 }
 
-// ---------- đọc cài đặt ----------
+// ---------- baca pengaturan ----------
 function envProviderId() {
   const e = String(process.env.LLM_PROVIDER || '').trim().toLowerCase();
   if (isProvider(e)) return e;
@@ -106,14 +106,14 @@ function numOrNull(v, max = 1e6) {
 }
 const given = (v) => v !== undefined && v !== null && String(v).trim() !== '';
 
-/** Id nhà cung cấp đang dùng: cài trong app > LLM_PROVIDER > anthropic. Id lạ trong file → anthropic. */
+/** Id penyedia aktif: pengaturan aplikasi > LLM_PROVIDER > anthropic. */
 export function activeProviderId() {
   const s = readLlmSettings();
   if (isProvider(s.active)) return s.active;
   return envProviderId() || 'anthropic';
 }
 
-/** Nhãn hiện cho người dùng: Custom → host; preset bị đổi base URL sang host khác → host (không mạo danh tên preset). */
+/** Label untuk pengguna: Custom → host; preset yang host-nya diubah → host. */
 function labelFor(id, base) {
   const p = PRESETS[id];
   if (id === 'custom') return base?.host || 'Custom';
@@ -122,14 +122,14 @@ function labelFor(id, base) {
 }
 
 /**
- * Cấu hình đầy đủ của 1 nhà cung cấp (có khoá: CHỈ dùng nội bộ, không trả ra ngoài).
+ * Konfigurasi lengkap 1 penyedia (berisi kunci: HANYA untuk internal).
  * { id, label, kind, baseURL, origin, local, models:{gen,review,rewrite}, price:{in,out}|null, vision, maxTokens, key, keySource, keyOtherHost }
  */
 export function providerConfig(id = activeProviderId()) {
   if (!isProvider(id)) id = 'anthropic';
   const p = PRESETS[id];
   if (p.kind === 'anthropic') {
-    const base = anthropicBaseURL(); // ANTHROPIC_BASE_URL qua cùng luật; sai luật → null (không gửi khoá)
+    const base = anthropicBaseURL(); // ANTHROPIC_BASE_URL mengikuti aturan sama; tidak valid → null (jangan kirim kunci)
     return {
       id: 'anthropic', label: p.label, kind: 'anthropic', baseURL: base || '', origin: null, local: false, badBaseURL: !base,
       models: { gen: config.genModel(), review: config.reviewModel(), rewrite: process.env.REWRITE_MODEL || 'claude-haiku-5-5' },
@@ -153,8 +153,8 @@ export function providerConfig(id = activeProviderId()) {
   const price = pIn !== null && pOut !== null ? { in: pIn, out: pOut } : null;
   const vision = typeof s.vision === 'boolean' ? s.vision : E('LLM_VISION') ? !/^(0|false|no|off)$/i.test(E('LLM_VISION')) : p.vision !== false;
   const userMax = s.maxTokens ? int0(s.maxTokens) || null : int0(E('LLM_MAX_TOKENS')) || null;
-  // khoá: trong app (chỉ khi origin lúc lưu = origin hiện tại) > LLM_API_KEY (chỉ cho nhà của LLM_PROVIDER, và chỉ khi
-  // origin hiện tại = origin của LLM_BASE_URL hoặc base của preset). Lệch origin → không gửi, keyOtherHost = true.
+  // kunci: di aplikasi (jika origin cocok) > LLM_API_KEY (hanya untuk penyedia LLM_PROVIDER dan jika
+  // origin cocok dengan LLM_BASE_URL atau base preset). Beda origin → jangan kirim, keyOtherHost = true.
   let key = ''; let keySource = null; let keyOtherHost = false;
   const saved = readProviderKey(id);
   if (saved && base && saved.origin === base.origin) { key = saved.key; keySource = 'app'; }
@@ -170,7 +170,7 @@ export function providerConfig(id = activeProviderId()) {
     badBaseURL: !!baseRaw && !base };
 }
 
-/** Thiếu gì để gọi được: [] = sẵn sàng. Mã: base_url | model | key. */
+/** Apa yang kurang untuk memanggil API: [] = siap. Kode: base_url | model | key. */
 export function missingFor(cfg) {
   if (cfg.kind === 'anthropic') return [...(cfg.baseURL ? [] : ['base_url']), ...(cfg.key ? [] : ['key'])];
   const miss = [];
@@ -179,24 +179,24 @@ export function missingFor(cfg) {
   if (!cfg.key && !cfg.local) miss.push('key');
   return miss;
 }
-/** Chế độ api dùng được không (thay cho config.hasApiKey ở chỗ chọn engine). */
+/** Apakah mode api siap dipakai. */
 export function llmReady() { return missingFor(providerConfig()).length === 0; }
 
-// ---------- kết quả thử / khoá bị từ chối (bộ nhớ) ----------
+// ---------- hasil uji / kunci ditolak (memori) ----------
 const lastTest = new Map(); // id → { ok, code, status, at, fp }
 function noteResult(cfg, r) { lastTest.set(cfg.id, { ok: r.ok, code: r.code, status: r.status ?? null, at: new Date().toISOString(), fp: fp(`${cfg.baseURL}|${cfg.key}`) }); }
 function lastFor(cfg) { const t = lastTest.get(cfg.id); return t && t.fp === fp(`${cfg.baseURL}|${cfg.key}`) ? t : null; }
-/** Khoá đang dùng đã biết là bị từ chối (401/403) chưa — để chế độ Tự động đi thẳng Claude Code. */
+/** Apakah kunci aktif sudah diketahui ditolak (401/403). */
 export function llmKnownRejected() {
   const cfg = providerConfig();
   if (cfg.kind === 'anthropic') return cachedCheck(cfg.key)?.valid === false;
   const t = lastFor(cfg);
   return !!t && (t.code === 'invalid' || t.code === 'forbidden');
 }
-// trần token ra / tên tham số đã học được từ lỗi máy chủ (theo nhà + base + model), dùng lại cho lượt sau
+// batas token keluaran / nama parameter yang dipelajari dari galat server
 const learned = new Map();
 
-// ---------- câu lỗi (không bao giờ chứa khoá) ----------
+// ---------- pesan galat (tidak pernah memuat kunci) ----------
 function scrub(text, key) {
   let s = String(text ?? '');
   if (key) s = s.split(key).join('***');
@@ -204,7 +204,7 @@ function scrub(text, key) {
     .replace(/(bearer\s+)[^\s"']+/gi, '$1***').replace(/((?:api[_-]?key|token|authorization)["']?\s*[:=]\s*["']?)[^\s"',}]+/gi, '$1***');
   return s.replace(/\s+/g, ' ').trim().slice(0, 240);
 }
-/** Câu máy chủ báo: CHỈ lấy khi body là JSON có trường error (không đưa HTML/chữ lạ ra UI). */
+/** Pesan server: HANYA ambil jika body JSON memiliki field error. */
 function errDetail(j, key) {
   if (!j || typeof j !== 'object' || !j.error) return '';
   const e = j.error;
@@ -218,45 +218,45 @@ function classify(status, detail) {
   if (status === 429) return 'rate_limited';
   if (status >= 500) return 'server';
   if (status === 404 || status === 400 || status === 422 || status === 413) {
-    if (MAXTOK_RE.test(detail || '')) return 'max_tokens'; // tách khỏi lỗi model ("This model's maximum context length…")
+    if (MAXTOK_RE.test(detail || '')) return 'max_tokens'; // pisahkan dari galat model
     return /model/i.test(detail || '') ? 'model' : status === 404 ? 'not_found' : 'bad_request';
   }
   return 'unknown';
 }
-/** Số giới hạn trong câu lỗi max_tokens (vd "must be <= 8192", "[1, 8192]"): số lớn nhất nhỏ hơn số đang xin, ≥ 256. */
+/** Angka batas dari pesan galat max_tokens: nilai terbesar < nilai yang diminta, ≥ 256. */
 function limitFrom(detail, current) {
   const nums = (String(detail).match(/\d{3,7}/g) || []).map(Number).filter((n) => n >= 256 && n < current);
   return nums.length ? Math.max(...nums) : null;
 }
-/** Câu tiếng Việt dễ hiểu cho 1 mã lỗi. */
-export function friendly(code, { label = 'Nhà cung cấp AI', status, model, host, detail, timeoutS } = {}) {
-  const d = detail ? ` Máy chủ báo: "${detail}".` : '';
+/** Pesan Bahasa Indonesia yang mudah dipahami untuk 1 kode galat. */
+export function friendly(code, { label = 'Penyedia AI', status, model, host, detail, timeoutS } = {}) {
+  const d = detail ? ` Pesan server: "${detail}".` : '';
   switch (code) {
-    case 'invalid': return `${label}: khoá không hợp lệ hoặc đã bị thu hồi (lỗi 401). Mở "Kiểm tra máy" để dán khoá đúng.`;
-    case 'forbidden': return `${label}: khoá không có quyền dùng model này (lỗi 403).${d}`;
-    case 'not_found': return `${label}: không thấy đường dẫn API (lỗi 404). Kiểm tra Base URL (thường kết thúc bằng /v1).${d}`;
-    case 'model': return `${label}: model "${model || '?'}" không có hoặc sai tên (lỗi ${status ?? '?'}). Kiểm tra lại tên model.${d}`;
-    case 'max_tokens': return `${label}: model "${model || '?'}" không nhận số token ra đang xin (lỗi ${status ?? '?'}). Đặt "Giới hạn token ra mỗi lượt" nhỏ hơn.${d}`;
-    case 'bad_request': return `${label}: máy chủ từ chối yêu cầu (lỗi ${status ?? '?'}).${d}`;
-    case 'rate_limited': return `${label}: đang bị giới hạn lượt gọi hoặc hết hạn mức (lỗi 429). Thử lại sau.${d}`;
-    case 'server': return `${label}: máy chủ đang lỗi (lỗi ${status ?? '?'}). Thử lại sau.`;
-    case 'redirect': return `${label}: máy chủ chuyển hướng sang địa chỉ khác (lỗi ${status ?? '3xx'}). LumReels không theo chuyển hướng để khoá không bị gửi đi nơi khác: điền đúng Base URL cuối cùng.`;
-    case 'timeout': return `${label}: quá ${timeoutS ?? '?'} giây không trả lời. Máy chủ chậm hoặc model quá nặng.`;
-    case 'network': return `${label}: không kết nối được ${host || 'máy chủ'}. Kiểm tra mạng, Base URL, hoặc phần mềm local (Ollama/LM Studio) đã bật chưa.`;
-    case 'bad_response': return `${label}: trả về dữ liệu không đúng dạng API (Base URL có trỏ đúng API không?).${d}`;
-    case 'missing_key': return `${label}: chưa có khoá API. Dán khoá trong "Kiểm tra máy".`;
-    case 'missing_model': return `${label}: chưa điền tên model dựng cảnh.`;
-    case 'bad_url': return `${label}: Base URL không hợp lệ.`;
-    case 'private_host': return `${label}: không thử kết nối https tới địa chỉ mạng nội bộ (10.x, 172.16–31.x, 192.168.x, 169.254.x).`;
-    case 'refusal': return `${label}: model từ chối trả lời.`;
-    default: return `${label}: lỗi không rõ${status ? ` (mã ${status})` : ''}.${d}`;
+    case 'invalid': return `${label}: kunci tidak valid atau telah dicabut (galat 401). Buka "Pemeriksaan mesin" untuk menempel kunci yang benar.`;
+    case 'forbidden': return `${label}: kunci tidak memiliki izin untuk model ini (galat 403).${d}`;
+    case 'not_found': return `${label}: endpoint API tidak ditemukan (galat 404). Periksa Base URL (biasanya diakhiri /v1).${d}`;
+    case 'model': return `${label}: model "${model || '?'}" tidak ada atau nama salah (galat ${status ?? '?'}). Periksa kembali nama model.${d}`;
+    case 'max_tokens': return `${label}: model "${model || '?'}" menolak jumlah token keluaran yang diminta (galat ${status ?? '?'}). Turunkan "Batas token keluaran".${d}`;
+    case 'bad_request': return `${label}: server menolak permintaan (galat ${status ?? '?'}).${d}`;
+    case 'rate_limited': return `${label}: terkena batas laju atau kuota habis (galat 429). Coba lagi nanti.${d}`;
+    case 'server': return `${label}: server sedang bermasalah (galat ${status ?? '?'}). Coba lagi nanti.`;
+    case 'redirect': return `${label}: server mengalihkan ke alamat lain (galat ${status ?? '3xx'}). LumReels tidak mengikuti pengalihan agar kunci tidak bocor: isi Base URL tujuan akhir.`;
+    case 'timeout': return `${label}: tidak ada respons setelah ${timeoutS ?? '?'} detik. Server lambat atau model terlalu berat.`;
+    case 'network': return `${label}: tidak dapat terhubung ke ${host || 'server'}. Periksa jaringan, Base URL, atau pastikan Ollama/LM Studio berjalan.`;
+    case 'bad_response': return `${label}: respons bukan format API yang valid (apakah Base URL benar?).${d}`;
+    case 'missing_key': return `${label}: belum ada kunci API. Tempel kunci di "Pemeriksaan mesin".`;
+    case 'missing_model': return `${label}: nama model pembuat adegan belum diisi.`;
+    case 'bad_url': return `${label}: Base URL tidak valid.`;
+    case 'private_host': return `${label}: tidak menguji koneksi https ke IP jaringan internal (10.x, 172.16–31.x, 192.168.x, 169.254.x).`;
+    case 'refusal': return `${label}: model menolak menjawab.`;
+    default: return `${label}: galat tidak diketahui${status ? ` (kode ${status})` : ''}.${d}`;
   }
 }
-/** Lỗi gọi model có phải khoá bị từ chối (401/403) không. */
+/** Apakah galat panggilan model berupa penolakan kunci (401/403). */
 export function isAuthError(e) {
   return (e instanceof Anthropic.APIError || e instanceof LLMError) && (e.status === 401 || e.status === 403);
 }
-/** Câu lỗi ngắn để ghi job/log (khoá đã được lọc). */
+/** Pesan galat singkat untuk job/log (kunci sudah disaring). */
 export function errText(e) {
   if (e instanceof LLMError) return e.message;
   if (e instanceof Anthropic.APIError) return `API ${e.status ?? ''} ${e.name}: ${scrub(e.message, process.env.ANTHROPIC_API_KEY).slice(0, 300)}`;
@@ -264,30 +264,55 @@ export function errText(e) {
 }
 
 // ---------- HTTP (OpenAI-compatible) ----------
-function postJSON(url, body, headers, timeoutMs) {
+function abortError(signal) {
+  if (signal?.reason instanceof Error) return signal.reason;
+  const error = new Error('The operation was aborted');
+  error.name = 'AbortError';
+  return error;
+}
+function abortableDelay(ms, signal) {
   return new Promise((resolve, reject) => {
+    const cleanup = () => signal?.removeEventListener('abort', onAbort);
+    const timer = setTimeout(() => { cleanup(); resolve(); }, ms);
+    const onAbort = () => { clearTimeout(timer); cleanup(); reject(abortError(signal)); };
+    if (signal?.aborted) onAbort();
+    else signal?.addEventListener('abort', onAbort, { once: true });
+  });
+}
+function postJSON(url, body, headers, timeoutMs, signal) {
+  return new Promise((resolve, reject) => {
+    if (signal?.aborted) return reject(abortError(signal));
     const u = new URL(url);
     const data = Buffer.from(JSON.stringify(body));
     const lib = u.protocol === 'https:' ? https : http;
-    // node:http(s) không tự theo chuyển hướng: 3xx trả nguyên trạng → classify 'redirect'
-    const req = lib.request(u, { method: 'POST', headers: { 'content-type': 'application/json', accept: 'application/json', 'content-length': data.length, ...headers } }, (res) => {
+    let timer;
+    let req;
+    const cleanup = () => {
+      clearTimeout(timer);
+      signal?.removeEventListener('abort', onAbort);
+    };
+    const onAbort = () => req.destroy(abortError(signal));
+    // node:http(s) tidak mengikuti redirect otomatis: 3xx dikembalikan apa adanya → classify 'redirect'
+    req = lib.request(u, { method: 'POST', headers: { 'content-type': 'application/json', accept: 'application/json', 'content-length': data.length, ...headers } }, (res) => {
       const chunks = []; let size = 0;
       res.on('data', (c) => { size += c.length; if (size > MAX_BODY) { req.destroy(Object.assign(new Error('response too large'), { llmCode: 'bad_response' })); return; } chunks.push(c); });
-      res.on('end', () => { clearTimeout(timer); resolve({ status: res.statusCode, text: Buffer.concat(chunks).toString('utf8') }); });
-      res.on('error', (e) => { clearTimeout(timer); reject(e); });
+      res.on('end', () => { cleanup(); resolve({ status: res.statusCode, text: Buffer.concat(chunks).toString('utf8') }); });
+      res.on('error', (e) => { cleanup(); reject(e); });
     });
-    const timer = setTimeout(() => req.destroy(Object.assign(new Error('timeout'), { llmCode: 'timeout' })), timeoutMs);
-    req.on('error', (e) => { clearTimeout(timer); reject(e); });
+    req.on('error', (e) => { cleanup(); reject(e); });
+    signal?.addEventListener('abort', onAbort, { once: true });
+    if (signal?.aborted) { onAbort(); return; }
+    timer = setTimeout(() => req.destroy(Object.assign(new Error('timeout'), { llmCode: 'timeout' })), timeoutMs);
     req.end(data);
   });
 }
 
-/** fetch cho SDK: không theo chuyển hướng (3xx → lỗi 400 có dấu riêng, không thử lại) + trần kích thước phản hồi (cả stream). */
+/** fetch untuk SDK: tanpa redirect + batas ukuran respons. */
 const REDIRECT_MARK = 'LUMREELS_REDIRECT_BLOCKED';
 async function guardedFetch(url, init) {
   const r = await fetch(url, { ...init, redirect: 'manual' });
   if (r.status >= 300 && r.status < 400) {
-    try { await r.body?.cancel(); } catch { /* bỏ qua */ }
+    try { await r.body?.cancel(); } catch { /* abaikan */ }
     return new Response(JSON.stringify({ type: 'error', error: { type: 'redirect_blocked', message: `${REDIRECT_MARK} ${r.status}` } }), { status: 400, headers: { 'content-type': 'application/json' } });
   }
   if (!r.body || [101, 204, 205, 304].includes(r.status)) return r;
@@ -295,14 +320,14 @@ async function guardedFetch(url, init) {
   const cap = new TransformStream({ transform(chunk, ctl) { size += chunk.byteLength; if (size > MAX_BODY) ctl.error(new Error('response too large')); else ctl.enqueue(chunk); } });
   return new Response(r.body.pipeThrough(cap), { status: r.status, statusText: r.statusText, headers: r.headers });
 }
-/** Tạo client SDK khi đã tạm giấu biến môi trường SDK tự đọc (ANTHROPIC_CUSTOM_HEADERS, ANTHROPIC_AUTH_TOKEN…) để chúng không đi tới host tuỳ chỉnh. */
+/** Buat client SDK sambil menyembunyikan env sensitif agar tidak dikirim ke host kustom. */
 function withEnvHidden(names, fn) {
   const saved = {};
   for (const n of names) if (n in process.env) { saved[n] = process.env[n]; delete process.env[n]; }
   try { return fn(); } finally { Object.assign(process.env, saved); }
 }
 
-/** Tin nhắn kiểu Anthropic (chuỗi hoặc mảng khối text/image) → content kiểu OpenAI. */
+/** Konversi pesan format Anthropic ke format OpenAI. */
 export function toOpenAIContent(content, vision = true) {
   if (typeof content === 'string') return content;
   const parts = []; let dropped = 0;
@@ -313,8 +338,8 @@ export function toOpenAIContent(content, vision = true) {
       else dropped++;
     }
   }
-  if (dropped) parts.unshift({ type: 'text', text: `(Có ${dropped} ảnh tham khảo nhưng model này không nhận ảnh: bỏ qua phần nói về ảnh, làm theo chữ.)` });
-  // chỉ có chữ → 1 chuỗi (nhiều máy chủ OpenAI-compatible không nhận mảng)
+  if (dropped) parts.unshift({ type: 'text', text: `(Ada ${dropped} gambar referensi tetapi model ini tidak menerima gambar: abaikan bagian gambar, ikuti teks.)` });
+  // hanya teks → 1 string (banyak server OpenAI-compatible tidak menerima array)
   return parts.every((p) => p.type === 'text') ? parts.map((p) => p.text).join('\n\n') : parts;
 }
 function textOfOpenAI(msg) {
@@ -328,11 +353,11 @@ const normUsage = (u = {}) => ({ ...u, input_tokens: int0(u.input_tokens), outpu
 
 // ---------- client ----------
 /**
- * Tạo client theo nhà cung cấp đang dùng (hoặc cfg truyền vào).
+ * Buat client sesuai penyedia aktif (atau cfg yang diberikan).
  * .message({ model, maxTokens, content, stream }) → { content:[{type:'text',text}], usage, stop_reason, stop_details, model }
- * .cost(model, usage) → USD hoặc null (không rõ giá: KHÔNG đoán bằng giá Opus khi không phải Anthropic chính thức).
- * Lỗi: anthropic → Anthropic.APIError như cũ; nhà khác → LLMError (status, code, câu đã lọc khoá).
- * timeoutMs: bỏ trống → Anthropic dùng mặc định SDK (600 s, như cũ), nhà khác 20 phút.
+ * .cost(model, usage) → USD atau null (harga tak diketahui: JANGAN menebak dengan harga Opus).
+ * Galat: anthropic → Anthropic.APIError; penyedia lain → LLMError (status, code, pesan tersaring).
+ * timeoutMs: kosong → Anthropic default SDK (600 dtk), penyedia lain 20 menit.
  */
 export function createLLM({ timeoutMs, maxRetries = 2, cfg = providerConfig(), track = true } = {}) {
   const official = cfg.kind === 'anthropic';
@@ -350,26 +375,29 @@ export function createLLM({ timeoutMs, maxRetries = 2, cfg = providerConfig(), t
   if (official) {
     if (cfg.baseURL) sdk = new Anthropic({ apiKey: cfg.key, baseURL: cfg.baseURL, maxRetries, fetch: guardedFetch, ...(tmo ? { timeout: tmo } : {}) });
   } else if (cfg.kind === 'anthropic-compatible') {
-    // SDK gửi khoá ở Authorization: Bearer (bản 1.x), không thêm x-api-key thừa. Biến môi trường ANTHROPIC_* bị giấu lúc tạo client.
+    // SDK mengirim kunci lewat Authorization: Bearer (v1.x).
     sdk = withEnvHidden(['ANTHROPIC_CUSTOM_HEADERS', 'ANTHROPIC_AUTH_TOKEN', 'ANTHROPIC_API_KEY', 'ANTHROPIC_BASE_URL'], () =>
       new Anthropic({ apiKey: cfg.key || 'not-needed', baseURL: cfg.baseURL, maxRetries, timeout: tmo, fetch: guardedFetch }));
   }
   const learnKey = (model) => `${cfg.id}|${cfg.baseURL}|${model}`;
 
-  async function anthropicMessage({ model, maxTokens, content, stream }) {
+  async function anthropicMessage({ model, maxTokens, content, stream, signal }) {
     if (!sdk) throw fail('bad_url', { detail: 'ANTHROPIC_BASE_URL' });
+    if (signal?.aborted) throw abortError(signal);
     let mt = Math.min(maxTokens, cfg.maxTokens || Infinity, learned.get(learnKey(model))?.max || Infinity);
     for (let fix = 0; ; fix++) {
       const req = { model, max_tokens: mt, messages: [{ role: 'user', content }] };
       try {
-        const msg = stream ? await sdk.messages.stream(req).finalMessage() : await sdk.messages.create(req);
+        const options = signal ? { signal } : undefined;
+        const msg = stream ? await sdk.messages.stream(req, options).finalMessage() : await sdk.messages.create(req, options);
         return { ...msg, usage: normUsage(msg.usage) };
       } catch (e) {
+        if (signal?.aborted) throw abortError(signal);
         if (isAuthError(e)) onAuth(e.status);
         if (!(e instanceof Anthropic.APIError)) throw e;
         const detail = scrub(e.error?.error?.message || e.error?.message || e.message, cfg.key);
         if (detail.includes(REDIRECT_MARK)) throw fail('redirect', { status: Number(detail.split(' ').pop()) || null });
-        // nhà tương thích: vượt trần token ra → hạ rồi thử lại (tối đa 3 lần)
+        // penyedia kompatibel: jika melebihi batas token → turunkan lalu coba ulang (maks 3 kali)
         if (!official && [400, 413, 422].includes(e.status) && MAXTOK_RE.test(detail) && fix < 3 && mt > 1024) {
           mt = limitFrom(detail, mt) || Math.max(1024, Math.floor(mt / 2));
           learned.set(learnKey(model), { max: mt });
@@ -383,23 +411,25 @@ export function createLLM({ timeoutMs, maxRetries = 2, cfg = providerConfig(), t
     }
   }
 
-  // gửi 1 body, thử lại khi mạng rớt / 429 / 5xx / 200 kèm {error:{code:429|5xx}}
-  async function send(body) {
+  // kirim 1 body, coba ulang saat jaringan putus / 429 / 5xx / 200 dengan {error:{code:429|5xx}}
+  async function send(body, signal) {
     const headers = cfg.key ? { authorization: `Bearer ${cfg.key}` } : {};
     for (let attempt = 0; ; attempt++) {
       let err = null; let res = null; let j = null;
-      try { res = await postJSON(`${cfg.baseURL}/chat/completions`, body, headers, tmo); } catch (e) { err = e; }
+      try { res = await postJSON(`${cfg.baseURL}/chat/completions`, body, headers, tmo, signal); } catch (e) { err = e; }
+      if (signal?.aborted) throw abortError(signal);
       if (res) { try { j = JSON.parse(res.text); } catch { j = null; } }
       const bodyCode = res?.status === 200 && j?.error && !j.choices ? Number(j.error.code) || 0 : 0;
-      const retryable = err ? err.llmCode !== 'timeout' && err.llmCode !== 'bad_response'
+      const retryable = err ? err.name !== 'AbortError' && err.llmCode !== 'timeout' && err.llmCode !== 'bad_response'
         : res.status === 429 || res.status >= 500 || bodyCode === 429 || bodyCode >= 500;
-      if (retryable && attempt < maxRetries) { await new Promise((r) => setTimeout(r, 1000 * 2 ** attempt)); continue; }
+      if (retryable && attempt < maxRetries) { await abortableDelay(1000 * 2 ** attempt, signal); continue; }
       if (err) throw fail(err.llmCode || 'network');
       return { res, j };
     }
   }
 
-  async function openaiMessage({ model, maxTokens, content }) {
+  async function openaiMessage({ model, maxTokens, content, signal }) {
+    if (signal?.aborted) throw abortError(signal);
     const lk = learnKey(model);
     const L = learned.get(lk) || {};
     let param = L.param || 'max_tokens';
@@ -407,13 +437,13 @@ export function createLLM({ timeoutMs, maxRetries = 2, cfg = providerConfig(), t
     const messages = [{ role: 'user', content: toOpenAIContent(content, cfg.vision) }];
     let res; let j;
     for (let fix = 0; ; fix++) {
-      ({ res, j } = await send({ model, [param]: mt, messages }));
+      ({ res, j } = await send({ model, [param]: mt, messages }, signal));
       if (res.status >= 200 && res.status < 300) break;
       const detail = errDetail(j, cfg.key);
       if ([400, 413, 422].includes(res.status) && fix < 4) {
-        // máy chủ đòi max_completion_tokens (model OpenAI mới) → đổi tên tham số
+        // server meminta max_completion_tokens (model OpenAI baru) → ganti nama parameter
         if (param === 'max_tokens' && /max_completion_tokens/i.test(detail)) { param = 'max_completion_tokens'; learned.set(lk, { max: mt, param }); continue; }
-        // vượt trần token ra → hạ (theo số trong câu lỗi, không có thì chia đôi) rồi thử lại
+        // melebihi batas token keluaran → turunkan lalu coba ulang
         if (MAXTOK_RE.test(detail) && mt > 1024) { mt = limitFrom(detail, mt) || Math.max(1024, Math.floor(mt / 2)); learned.set(lk, { max: mt, param }); continue; }
       }
       break;
@@ -423,7 +453,7 @@ export function createLLM({ timeoutMs, maxRetries = 2, cfg = providerConfig(), t
       const detail = errDetail(j, cfg.key);
       throw fail(classify(res.status, detail), { status: res.status, model, detail });
     }
-    // một số máy chủ trả 200 kèm { error }
+    // beberapa server mengembalikan 200 berisi { error }
     if (j?.error && !j?.choices) {
       const detail = errDetail(j, cfg.key);
       const st = Number(j.error.code) || null;
@@ -446,6 +476,7 @@ export function createLLM({ timeoutMs, maxRetries = 2, cfg = providerConfig(), t
   return {
     id: cfg.id, kind: cfg.kind, label, models: cfg.models, official,
     async message(opts) {
+      if (opts.signal?.aborted) throw abortError(opts.signal);
       const r = cfg.kind === 'openai-compatible' ? await openaiMessage(opts) : await anthropicMessage(opts);
       if (track && !official) noteResult(cfg, { ok: true, code: 'ok' });
       return r;
@@ -458,25 +489,25 @@ export function createLLM({ timeoutMs, maxRetries = 2, cfg = providerConfig(), t
     },
   };
 }
-/** Text của 1 message (dạng Anthropic). */
+/** Teks dari 1 pesan (format Anthropic). */
 export const textOf = (msg) => (msg.content || []).filter((b) => b.type === 'text').map((b) => b.text).join('\n');
 
-// ---------- cài đặt từ màn "Kiểm tra máy" ----------
+// ---------- pengaturan dari layar "Pemeriksaan mesin" ----------
 function cleanModel(v, field) {
   const s = String(v ?? '').trim();
   if (!s) return '';
-  if (!MODEL_RE.test(s)) throw new LLMError(`Tên model (${field}) chỉ gồm chữ, số và . : / @ ~ + - _ (tối đa 200 ký tự).`, { code: 'bad_model' });
+  if (!MODEL_RE.test(s)) throw new LLMError(`Nama model (${field}) hanya boleh huruf, angka, dan . : / @ ~ + - _ (maks 200 karakter).`, { code: 'bad_model' });
   return s;
 }
 /**
- * Lưu cài đặt 1 nhà cung cấp (+ khoá nếu có) và (mặc định) chọn dùng nó.
+ * Simpan pengaturan 1 penyedia (+ kunci jika ada) dan aktifkan secara default.
  * input: { provider, kind?, baseURL?, models?:{gen,review,rewrite}, price?:{in,out}, vision?, maxTokens?, key?, activate? }
- * Đổi base URL sang origin khác mà không dán khoá mới → xoá khoá cũ của nhà đó (không gửi khoá sang host lạ).
- * Trả { provider, keyCleared, keySaved, restricted }.
+ * Jika base URL berubah ke origin lain tanpa kunci baru → hapus kunci lama.
+ * Mengembalikan { provider, keyCleared, keySaved, restricted }.
  */
 export function saveProvider(input = {}) {
   const id = String(input.provider || '').trim();
-  if (!isProvider(id)) throw new LLMError('Nhà cung cấp không hợp lệ.', { code: 'bad_provider' });
+  if (!isProvider(id)) throw new LLMError('Penyedia tidak valid.', { code: 'bad_provider' });
   const all = readLlmSettings();
   if (id === 'anthropic') {
     const r = saveLlmSettings({ ...all, active: 'anthropic' });
@@ -485,20 +516,20 @@ export function saveProvider(input = {}) {
   const p = PRESETS[id];
   const kind = id === 'custom' ? normKind(input.kind) || 'openai-compatible' : p.kind;
   const baseRaw = String(input.baseURL ?? '').trim() || p.baseURL;
-  if (!baseRaw) throw new LLMError('Điền Base URL của API.', { code: 'bad_url' });
+  if (!baseRaw) throw new LLMError('Isi Base URL API.', { code: 'bad_url' });
   const base = validateBaseURL(baseRaw);
-  const models = { gen: cleanModel(input.models?.gen, 'dựng cảnh'), review: cleanModel(input.models?.review, 'soát'), rewrite: cleanModel(input.models?.rewrite, 'viết lại') };
+  const models = { gen: cleanModel(input.models?.gen, 'buat adegan'), review: cleanModel(input.models?.review, 'tinjauan'), rewrite: cleanModel(input.models?.rewrite, 'tulis ulang') };
   const hasIn = given(input.price?.in); const hasOut = given(input.price?.out);
-  if (hasIn !== hasOut) throw new LLMError('Nhập đủ cả giá vào và giá ra (hoặc để trống cả hai).', { code: 'bad_price' });
+  if (hasIn !== hasOut) throw new LLMError('Isi keduanya: harga input dan harga output (atau kosongkan keduanya).', { code: 'bad_price' });
   const pin = numOrNull(input.price?.in, 10000); const pout = numOrNull(input.price?.out, 10000);
-  if ((hasIn && pin === null) || (hasOut && pout === null)) throw new LLMError('Giá phải là số ≥ 0 (USD / 1 triệu token).', { code: 'bad_price' });
+  if ((hasIn && pin === null) || (hasOut && pout === null)) throw new LLMError('Harga harus berupa angka ≥ 0 (USD / 1 juta token).', { code: 'bad_price' });
   let maxTokens = null;
   if (given(input.maxTokens)) {
     maxTokens = Math.trunc(Number(input.maxTokens));
-    if (!Number.isFinite(maxTokens) || maxTokens < 256 || maxTokens > 1_000_000) throw new LLMError('Giới hạn token ra phải từ 256 đến 1.000.000.', { code: 'bad_max' });
+    if (!Number.isFinite(maxTokens) || maxTokens < 256 || maxTokens > 1_000_000) throw new LLMError('Batas token keluaran harus antara 256 dan 1.000.000.', { code: 'bad_max' });
   }
   const key = typeof input.key === 'string' ? input.key.trim() : '';
-  if (key && !providerKeyShapeOk(key)) throw new LLMError('Khoá không đúng dạng (8–500 ký tự, không có dấu cách).', { code: 'shape' });
+  if (key && !providerKeyShapeOk(key)) throw new LLMError('Format kunci tidak valid (8–500 karakter, tanpa spasi).', { code: 'shape' });
 
   const providers = { ...all.providers, [id]: {
     kind, baseURL: base.url, models,
@@ -514,7 +545,7 @@ export function saveProvider(input = {}) {
 }
 export { removeProviderKey };
 
-/** Cài đặt cho giao diện: KHÔNG có khoá, chỉ hasKey + 4 ký tự cuối. */
+/** Pengaturan untuk antarmuka: TANPA kunci, hanya hasKey + 4 karakter terakhir. */
 export function publicLlm() {
   const active = activeProviderId();
   const hints = providerKeyHints();
@@ -526,7 +557,7 @@ export function publicLlm() {
       id, label: c.label, kind: c.kind, presetBaseURL: p.baseURL, baseURL: c.baseURL, local: c.local, docs: p.docs || null, modelHint: p.modelHint || '',
       models: c.rawModels || c.models, price: c.price, vision: c.vision, maxTokens: c.userMaxTokens ?? null, defaultMaxTokens: p.maxTokens || null,
       hasKey: !!c.key, keySource: c.keySource, hint: c.key ? keyHint(c.key) : null,
-      keyOtherHost: !!c.keyOtherHost, // khoá (app hoặc .env) thuộc host khác → không dùng
+      keyOtherHost: !!c.keyOtherHost, // kunci milik host lain → jangan digunakan
       appKey: !!hints[id] && c.keySource === 'app',
       missing: missingFor(c), badBaseURL: !!c.badBaseURL,
       lastTest: t ? { ok: t.ok, code: t.code, status: t.status, at: t.at } : null,
@@ -537,10 +568,10 @@ export function publicLlm() {
 }
 
 /**
- * "Thử kết nối": mỗi model khác nhau (dựng cảnh / soát / viết lại) 1 yêu cầu rất ngắn (max_tokens 16).
- * override = giá trị đang gõ trên form (chưa lưu): { provider, kind?, baseURL?, model?, models?:{review,rewrite}, key? }.
- * Không có key mới → chỉ dùng khoá đã lưu nếu cùng origin. https tới IP mạng nội bộ bị chặn.
- * Trả { ok, code, status, ms, model, models, detail, message } — không ném lỗi, không chứa khoá.
+ * "Uji koneksi": kirim 1 permintaan sangat singkat (max_tokens 16) untuk tiap model berbeda.
+ * override = nilai sementara pada formulir (belum disimpan).
+ * Tanpa kunci baru → pakai kunci tersimpan hanya jika origin sama. https ke IP internal diblokir.
+ * Mengembalikan { ok, code, status, ms, model, models, detail, message } — tanpa melempar galat atau memuat kunci.
  */
 export async function testConnection(override = {}, { timeoutMs = 25_000 } = {}) {
   const id = isProvider(override.provider) ? override.provider : activeProviderId();
@@ -553,24 +584,24 @@ export async function testConnection(override = {}, { timeoutMs = 25_000 } = {})
     if (given(override.baseURL)) {
       let b;
       try { b = validateBaseURL(override.baseURL); } catch (e) { return out('bad_url', { message: e.message }); }
-      if (b.origin !== cfg.origin) { cfg.key = ''; cfg.keySource = null; } // khoá đã lưu KHÔNG đi sang host khác
+      if (b.origin !== cfg.origin) { cfg.key = ''; cfg.keySource = null; } // kunci tersimpan TIDAK dikirim ke host lain
       Object.assign(cfg, { baseURL: b.url, origin: b.origin, host: b.host, local: b.local, label: labelFor(id, b) });
     }
-    if (!cfg.baseURL) return out('bad_url', { message: cfg.badBaseURL ? 'Base URL đang lưu không hợp lệ.' : 'Chưa có Base URL.' });
-  } else if (!cfg.baseURL) return out('bad_url', { message: 'ANTHROPIC_BASE_URL không hợp lệ (cần https://, hoặc http:// cho localhost).' });
+    if (!cfg.baseURL) return out('bad_url', { message: cfg.badBaseURL ? 'Base URL tersimpan tidak valid.' : 'Base URL belum diisi.' });
+  } else if (!cfg.baseURL) return out('bad_url', { message: 'ANTHROPIC_BASE_URL tidak valid (wajib https://, atau http:// untuk localhost).' });
   try { const u = new URL(cfg.baseURL); if (u.protocol === 'https:' && isPrivateHost(u.hostname)) return out('private_host'); } catch { return out('bad_url'); }
   if (given(override.key)) {
-    if (!providerKeyShapeOk(String(override.key).trim())) return out('shape', { message: 'Khoá không đúng dạng (8–500 ký tự, không có dấu cách).' });
+    if (!providerKeyShapeOk(String(override.key).trim())) return out('shape', { message: 'Format kunci tidak valid (8–500 karakter, tanpa spasi).' });
     cfg.key = String(override.key).trim();
   }
   const gen = String(override.model || '').trim() || cfg.models.gen;
   if (!gen) return out('missing_model');
   const pick = (k) => (override.models && given(override.models[k]) ? String(override.models[k]).trim() : override.models && k in override.models ? gen : cfg.models[k] === cfg.models.gen ? gen : cfg.models[k]);
   const models = [...new Set([gen, pick('review'), pick('rewrite')].filter(Boolean))];
-  for (const m of models) if (!MODEL_RE.test(m)) return out('model', { model: m, message: `Tên model "${m.slice(0, 60)}" có ký tự lạ.` });
+  for (const m of models) if (!MODEL_RE.test(m)) return out('model', { model: m, message: `Nama model "${m.slice(0, 60)}" mengandung karakter tidak valid.` });
   if (!cfg.key && !cfg.local) return out('missing_key');
   const llm = createLLM({ cfg, timeoutMs, maxRetries: 0, track: false });
-  // chỉ ghi "lần thử gần nhất" (trạng thái mục Kiểm tra máy) khi thử đúng cấu hình đã lưu
+  // hanya catat hasil uji terakhir jika menguji konfigurasi tersimpan
   const savedModels = [...new Set([saved.models.gen, saved.models.review, saved.models.rewrite].filter(Boolean))];
   const same = cfg.kind === saved.kind && cfg.baseURL === saved.baseURL && cfg.key === saved.key && models.join('|') === savedModels.join('|');
   const note = (r) => {
@@ -599,3 +630,65 @@ export async function testConnection(override = {}, { timeoutMs = 25_000 } = {})
   note(r);
   return r;
 }
+
+/** Ambil daftar model dari endpoint /models penyedia (OpenAI-compatible / Anthropic-compatible). */
+export async function fetchModels(override = {}, { timeoutMs = 15_000 } = {}) {
+  const id = isProvider(override.provider) ? override.provider : activeProviderId();
+  const saved = providerConfig(id);
+  const cfg = { ...saved };
+  if (cfg.kind !== 'anthropic') {
+    if (id === 'custom' && normKind(override.kind)) cfg.kind = normKind(override.kind);
+    if (given(override.baseURL)) {
+      let b;
+      try { b = validateBaseURL(override.baseURL); } catch (e) { return { models: [], error: e.message }; }
+      if (b.origin !== cfg.origin) { cfg.key = ''; }
+      Object.assign(cfg, { baseURL: b.url, origin: b.origin, host: b.host, local: b.local });
+    }
+  }
+  if (!cfg.baseURL) return { models: [], error: 'Base URL belum diisi.' };
+  if (given(override.key)) {
+    cfg.key = String(override.key).trim();
+  } else if (!cfg.key) {
+    cfg.key = saved.key || '';
+  }
+  if (!cfg.key && !cfg.local) return { models: [], error: 'Kunci API diperlukan untuk memuat model.' };
+
+  const headers = cfg.key ? { authorization: `Bearer ${cfg.key}` } : {};
+  const urls = [
+    `${cfg.baseURL}/models`,
+    `${cfg.baseURL.replace(/\/v1$/, '')}/v1/models`,
+  ];
+  if (cfg.baseURL.includes('/v1')) {
+    urls.push(`${cfg.baseURL.split('/v1')[0]}/models`);
+  }
+
+  for (const u of [...new Set(urls)]) {
+    try {
+      const res = await new Promise((resolve, reject) => {
+        const urlObj = new URL(u);
+        const lib = urlObj.protocol === 'https:' ? https : http;
+        let timer;
+        const req = lib.request(urlObj, { method: 'GET', headers: { accept: 'application/json', ...headers } }, (res) => {
+          const chunks = []; let size = 0;
+          res.on('data', (c) => { size += c.length; if (size > MAX_BODY) { res.destroy(); reject(new Error('too large')); } chunks.push(c); });
+          res.on('end', () => { clearTimeout(timer); resolve({ status: res.statusCode, text: Buffer.concat(chunks).toString('utf8') }); });
+          res.on('error', (e) => { clearTimeout(timer); reject(e); });
+        });
+        req.on('error', (e) => { clearTimeout(timer); reject(e); });
+        timer = setTimeout(() => { req.destroy(); reject(new Error('timeout')); }, timeoutMs);
+        req.end();
+      });
+
+      if (res.status >= 200 && res.status < 300) {
+        const j = JSON.parse(res.text);
+        const list = Array.isArray(j) ? j : (j.data || j.models || j.results || []);
+        const models = list.map((m) => (typeof m === 'string' ? m : m.id || m.name)).filter(Boolean);
+        if (models.length) return { models: [...new Set(models)].sort() };
+      }
+    } catch {
+      // coba URL berikutnya
+    }
+  }
+  return { models: [], error: 'Tidak dapat mengambil daftar model dari endpoint /models.' };
+}
+

@@ -1,20 +1,20 @@
-// Đọc tiếng từ analysis.json (khoảng lặng + đường độ to dải giọng 10 ms do `lumedit analyze` ghi) để đặt vết cắt
-// vào chỗ giọng thật sự ngắt, không theo mép chữ của whisper (tiếng Việt lệch tới 0,2 s, có khi gán nhầm chỗ).
-// Mọi mốc là giây nguồn.
+// Đọc tiếng từ analysis.json (jeda hening + đường độ to dải suara 10 ms do `lumedit analyze` tulis) để atur vết cắt
+// vào chỗ suara thật sự ngắt, không theo mép teks của whisper (tiếng Việt lệch tới 0,2 s, có khi gán nhầm chỗ).
+// Mọi mốc là detik nguồn.
 
-export const TAIL_Q = 0.12;  // để lại sau khi giọng tắt (vào khoảng lặng)
-export const LEAD_Q = 0.10;  // để lại trước khi giọng lên lại
-export const REACH = 0.35;   // không có khoảng lặng: tìm chỗ trũng nhất trong ngần này giây quanh mép chữ
+export const TAIL_Q = 0.12;  // để lại setelah suara matikan (vào jeda hening)
+export const LEAD_Q = 0.10;  // để lại sebelum suara lên lại
+export const REACH = 0.35;   // tidak ada jeda hening: cari chỗ trũng nhất trong ngần này detik quanh mép teks
 
-/** Bộ đọc tiếng. Không có analysis.env (bản phân tích cũ) thì chỉ dùng khoảng lặng, `env` = null. */
+/** Bộ baca tiếng. Tidak ada analysis.env (bản analisis lama) thì chỉ pakai jeda hening, `env` = null. */
 export function soundOf(analysis) {
   const quiet = (analysis?.quiet || []).map(([a, b]) => [a, b]);
   const E = analysis?.env && Array.isArray(analysis.env.db) && analysis.env.db.length ? analysis.env : null;
   const hop = E?.hop || 0.01;
-  // ngưỡng "giọng ngắt": dưới ngưỡng lặng + 1/4 đường lên tới độ to giọng (tối thiểu 4 dB)
+  // ngưỡng "suara ngắt": dưới ngưỡng lặng + 1/4 đường lên tới độ to suara (minimal 4 dB)
   const breakDb = E ? E.threshold + Math.max(4, 0.25 * (E.speech - E.threshold)) : null;
   const at = (t) => (E ? E.db[Math.min(E.db.length - 1, Math.max(0, Math.round(t / hop)))] : null);
-  /** Trung bình 30 ms quanh mỗi bước trong [t0, t1] → [{t, db}]. */
+  /** Trung bình 30 ms quanh mỗi langkah trong [t0, t1] → [{t, db}]. */
   const smooth = (t0, t1) => {
     if (!E || t1 <= t0) return [];
     const i0 = Math.max(0, Math.round(t0 / hop)); const i1 = Math.min(E.db.length - 1, Math.round(t1 / hop));
@@ -27,7 +27,7 @@ export function soundOf(analysis) {
   };
   return {
     env: E, quiet, breakDb, at,
-    /** Khoảng lặng dài nhất chạm [a, b]: {q0, q1} (mép thật của khoảng lặng, không cắt theo [a, b]) hoặc null. */
+    /** Khoảng lặng terpanjang chạm [a, b]: {q0, q1} (mép thật của jeda hening, không cắt theo [a, b]) hoặc null. */
     quietTouching(a, b) {
       let best = null;
       for (const [q0, q1] of quiet) {
@@ -44,7 +44,7 @@ export function soundOf(analysis) {
       const near = s.filter((x) => x.db <= min + 1);
       return (late ? near[near.length - 1] : near[0]).t;
     },
-    /** Trong [t0, t1] giọng có ngắt không (có khoảng lặng, hoặc trũng xuống dưới breakDb). Không có env → true. */
+    /** Trong [t0, t1] suara có ngắt không (có jeda hening, hoặc trũng xuống dưới breakDb). Tidak ada env → true. */
     hasBreak(t0, t1) {
       if (this.quietTouching(t0, t1)) return true;
       if (!E) return true;
@@ -55,9 +55,9 @@ export function soundOf(analysis) {
 }
 
 /**
- * Chỗ bắt đầu cắt sau chữ giữ `a` (chữ bỏ/chữ sau bắt đầu ở `nextS`, kết thúc ở `limit`): vào khoảng lặng sau chữ
- * một hơi; giọng nói liền thì chỗ trũng nhất ngay sau chữ (nghiêng về giữ thêm, vì whisper hay báo hết chữ sớm).
- * Trả null khi không đọc được tiếng (để code cũ tính).
+ * Chỗ mulai cắt sau teks giữ `a` (teks bỏ/teks sau mulai ở `nextS`, selesalah ở `limit`): vào jeda hening sau teks
+ * một hơi; suara nói liền thì chỗ trũng nhất ngay sau teks (ntulisêng về giữ tambah, vì whisper hay báo hết teks sớm).
+ * Trả null khi không baca được tiếng (để code lama tính).
  */
 export function cutAfter(snd, a, nextS, limit) {
   const q = snd.quietTouching(a.e - 0.06, Math.max(nextS, a.e) + 0.10);
@@ -66,7 +66,7 @@ export function cutAfter(snd, a, nextS, limit) {
   return snd.quietest(a.e - 0.03, Math.max(a.e, Math.min(limit, a.e + REACH)), true);
 }
 
-/** Chỗ hết cắt trước chữ giữ `b` (chữ bỏ/chữ trước kết thúc ở `prevE`, bắt đầu ở `limit`). */
+/** Chỗ hết cắt trước teks giữ `b` (teks bỏ/teks trước selesalah ở `prevE`, mulai ở `limit`). */
 export function cutBefore(snd, b, prevE, limit) {
   const q = snd.quietTouching(Math.min(prevE, b.s) - 0.10, b.s + 0.06);
   if (q) return Math.max(Math.min(q.q1, b.e - 0.02) - LEAD_Q, q.q0);

@@ -1,4 +1,4 @@
-// Chụp từng mục ở 375px (ảnh cả trang trên mobile dài quá giới hạn của Chrome).
+// Ambil screenshot tiap bagian pada lebar 375px (gambar satu halaman penuh di mobile melebihi batas Chrome).
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';

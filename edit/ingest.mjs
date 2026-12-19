@@ -1,6 +1,6 @@
-// Nạp video nguồn: đọc đủ metadata (xoay, VFR, HDR, start_time, âm), băm SHA-256, rồi dựng proxy
-//   CFR 30 fps · H.264 yuv420p SDR BT.709 · đã xoay đúng chiều · GOP 1 s · âm 48 kHz stereo
-// cùng trục thời gian với nguồn (proxy t = PTS nguồn − start_time). Nguồn giữ nguyên, không sửa.
+// Nạp video nguồn: baca đủ metadata (xoay, VFR, HDR, start_time, âm), băm SHA-256, rồi dựng proxy
+//   CFR 30 fps · H.264 yuv420p SDR BT.709 · đã xoay benar chiều · GOP 1 s · âm 48 kHz stereo
+// cùng trục thời gian với nguồn (proxy t = PTS nguồn − start_time). Nguồn pertahankan, không ubah.
 import fs from 'node:fs';
 import crypto from 'node:crypto';
 import { run } from '../engine/lib.mjs';
@@ -16,14 +16,14 @@ export function sha256File(file) {
   });
 }
 
-/** ffprobe đầy đủ: luồng hình/tiếng, xoay (side data hoặc tag), màu, fps thật và trung bình. */
+/** ffprobe lengkap: luồng hình/tiếng, xoay (side data hoặc tag), màu, fps thật và trung bình. */
 export async function probeSource(file) {
   const r = await run('ffprobe', ['-v', 'error', '-show_format', '-show_streams', '-of', 'json', file]);
   let j;
-  try { j = JSON.parse(r.out); } catch { throw new Error(`ffprobe không đọc được ${file}`); }
+  try { j = JSON.parse(r.out); } catch { throw new Error(`ffprobe không baca được ${file}`); }
   const v = (j.streams || []).find((s) => s.codec_type === 'video' && !s.disposition?.attached_pic);
   const a = (j.streams || []).find((s) => s.codec_type === 'audio');
-  if (!v) throw new Error('file không có luồng hình');
+  if (!v) throw new Error('file tidak ada luồng hình');
   let rotation = 0;
   for (const sd of v.side_data_list || []) if (typeof sd.rotation === 'number') rotation = sd.rotation;
   if (!rotation && v.tags?.rotate) rotation = Number(v.tags.rotate) || 0;
@@ -51,20 +51,20 @@ async function hasZscale() {
   return zscaleOk;
 }
 
-/** HDR → chuỗi lọc tonemap về SDR BT.709 (cần ffmpeg có zscale); SDR → []. Dùng chung cho proxy và file nguồn ngắn của "cắt clip dài". */
+/** HDR → chuỗi filter tonemap về SDR BT.709 (cần ffmpeg có zscale); SDR → []. Dùng chung cho proxy và file nguồn pendek của "potong klip panjang". */
 export async function toneMapFilters(info, log = () => {}) {
   if (!info.hdr) return [];
   if (await hasZscale()) return ['zscale=t=linear:npl=100', 'format=gbrpf32le', 'zscale=p=bt709', 'tonemap=hable:desat=0', 'zscale=t=bt709:m=bt709:r=tv'];
-  log('cảnh báo: video HDR nhưng ffmpeg không có zscale, màu có thể nhạt');
+  log('peringatan: video HDR nhưng ffmpeg tidak ada zscale, màu dapat nhạt');
   return [];
 }
 
 /**
- * Proxy CFR 30 fps. Cạnh ngắn tối đa 1080 (dọc: rộng ≤ 1080; ngang: cao ≤ 1080). HDR → tonemap về SDR BT.709
- * (cần ffmpeg có zscale). Nguồn không có tiếng → chèn tiếng lặng để mọi bước sau có luồng âm.
+ * Proxy CFR 30 fps. Cạnh pendek maksimal 1080 (dọc: rộng ≤ 1080; ngang: cao ≤ 1080). HDR → tonemap về SDR BT.709
+ * (cần ffmpeg có zscale). Nguồn tidak ada tiếng → chèn tiếng lặng để mọi langkah sau có luồng âm.
  */
 export async function makeProxy(file, info, out, { log = console.log, encoder = null } = {}) {
-  // encoder: 'gpu' | 'cpu' (dựng lại proxy cho lần sửa: dùng đúng loại lần đầu để file ra giống hệt → cache chữ dùng lại)
+  // encoder: 'gpu' | 'cpu' (dựng lại proxy cho lần ubah: pakai benar loại pertama kali để file ra giống hệt → cache teks pakai lại)
   if (encoder) return { file: await proxyWith(encoder, file, info, out, log), encoder };
   const { result, kind } = await withEncoder((k) => proxyWith(k, file, info, out, log), { log, what: 'proxy' });
   return { file: result, encoder: kind };
@@ -75,9 +75,9 @@ async function proxyWith(kind, file, info, out, log) {
   const scale = portrait ? "scale='min(1080,iw)':-2:flags=lanczos" : "scale=-2:'min(1080,ih)':flags=lanczos";
   const vf = await toneMapFilters(info, log);
   vf.push(scale, 'setsar=1', 'fps=30', 'format=yuv420p');
-  // -ss/-itsoffset không dùng: ffmpeg tự trừ start_time khi ghi (avoid_negative_ts), xoay được áp tự động (autorotate).
+  // -ss/-itsoffset không pakai: ffmpeg tự trừ start_time khi tulis (avoid_negative_ts), xoay được áp otomatis (autorotate).
   // GPU: chỉ mã hoá bằng NVENC. Giải mã vẫn CPU: đo 60 s nguồn 4K H.264, NVDEC + chép khung về RAM 9,3 s, CPU 3,9 s;
-  // scale_cuda còn chậm hơn (13,1 s cả proxy). CPU giải mã + NVENC 5,9 s, CPU + libx264 veryfast 8,5 s.
+  // scale_cuda còn lambat hơn (13,1 s cả proxy). CPU giải mã + NVENC 5,9 s, CPU + libx264 veryfast 8,5 s.
   const args = ['-hide_banner', '-y', '-i', file];
   if (!info.hasAudio) args.push('-f', 'lavfi', '-i', 'anullsrc=r=48000:cl=stereo');
   args.push('-map', '0:v:0', '-map', info.hasAudio ? '0:a:0' : '1:a:0',
@@ -88,14 +88,14 @@ async function proxyWith(kind, file, info, out, log) {
     '-t', String(info.duration), '-avoid_negative_ts', 'make_zero', '-movflags', '+faststart', out);
   const movOut = out;
   const r = await run('ffmpeg', args, { timeoutMs: Math.max(10 * 60e3, info.duration * 20e3) });
-  if (r.code !== 0 || !fs.existsSync(movOut)) throw new Error('dựng proxy lỗi: ' + r.out.trim().split(/\r?\n/).slice(-4).join(' | '));
+  if (r.code !== 0 || !fs.existsSync(movOut)) throw new Error('dựng proxy galat: ' + r.out.trim().split(/\r?\n/).slice(-4).join(' | '));
   return movOut;
 }
 
-/** Nạp: probe + băm + proxy (.mov, tiếng PCM để không lệch mốc như AAC). Trả {source, proxy} đúng dạng EDL. */
+/** Nạp: probe + băm + proxy (.mov, tiếng PCM để không lệch mốc như AAC). Trả {source, proxy} benar dạng EDL. */
 export async function ingest(file, proxyOut, { log = console.log } = {}) {
   const info = await probeSource(file);
-  if (!Number.isFinite(info.duration) || info.duration <= 0) throw new Error('không đọc được độ dài video');
+  if (!Number.isFinite(info.duration) || info.duration <= 0) throw new Error('không baca được panjang video');
   log(`nguồn: ${info.width}×${info.height} ${info.codec} ${info.fps.toFixed(2)} fps${info.vfr ? ' (VFR)' : ''}${info.rotation ? ` xoay ${info.rotation}°` : ''}${info.hdr ? ' HDR' : ''} · ${info.duration.toFixed(2)} s${info.hasAudio ? '' : ' · KHÔNG có tiếng'}`);
   const t = Date.now();
   const [sha, px] = await Promise.all([sha256File(file), makeProxy(file, info, proxyOut, { log })]);

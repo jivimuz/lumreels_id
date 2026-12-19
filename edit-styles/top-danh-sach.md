@@ -3,9 +3,9 @@
   "id": "top-danh-sach",
   "name": "Top N",
   "nameEn": "Top N list",
-  "summary": "\"3 cách…\", \"5 lỗi…\": thẻ #1 #2 #3, tổng kết cuối",
+  "summary": "\"3 cách…\", \"5 galat…\": thẻ #1 #2 #3, total kết cuối",
   "summaryEn": "\"3 ways…\", \"5 mistakes…\": #1 #2 #3 cards, recap at the end",
-  "fit": "Liệt kê: 3 cách, 5 lỗi, 4 app…",
+  "fit": "Liệt kê: 3 cách, 5 galat, 4 app…",
   "fitEn": "Lists: 3 ways, 5 mistakes, 4 apps…",
   "aboutEn": "For list clips (\"3 ways…\", \"5 mistakes…\"). Viewers count along, so every new item shows a clear number. Opens with the topic and the count, then each item in order, and ends with a recap or the standout item.",
   "version": 1,
@@ -25,40 +25,40 @@
 ---
 # Top N
 
-Cho clip liệt kê "3 cách…", "5 lỗi…", "4 app…". Người xem đếm theo từng mục, nên mỗi lần sang mục mới phải thấy rõ số thứ tự. Mở bằng câu nêu chủ đề và con số N, giữa là từng mục theo thứ tự, cuối là tổng kết hoặc mục đáng nhớ nhất.
+Cho clip liệt kê "3 cách…", "5 galat…", "4 app…". Người lihat đếm theo từng mục, nên mỗi lần sang mục baru phải thấy rõ số urutan. Mở bằng câu nêu chủ đề và con số N, giữa là từng mục theo urutan, cuối là total kết hoặc mục đáng nhớ nhất.
 
 ## Cắt
-- Bỏ câu chào, giới thiệu kênh, câu nói lại (giữ lần sau cùng), từ đệm.
-- Mỗi mục giữ: tên mục + 1–2 câu giải thích. Giải thích dài hơn 3 câu thì bỏ câu phụ, giữ câu có ví dụ hoặc con số.
-- Không bao giờ bỏ câu nêu số thứ tự ("thứ hai là", "cách cuối cùng") vì đồ hoạ bám vào đó.
+- Bỏ câu chào, giới thiệu kênh, câu pengulangan (giữ lần terakhir), từ đệm.
+- Mỗi mục giữ: tên mục + 1–2 câu giải thích. Giải thích panjang hơn 3 câu thì bỏ câu phụ, giữ câu có contoh hoặc con số.
+- Không bao giờ bỏ câu nêu số urutan ("thứ hai là", "cách terakhir") vì đồ hoạ bám vào đó.
 
-## Phụ đề
-- 1–2 chữ một lần, chữ hoa khối (Bungee), dưới khung, trượt vào từ phải.
-- Chữ nhấn hồng sen #FF2E93: tên mục, con số. Khoảng 1 chữ mỗi 7 giây.
+## Subtitle
+- 1–2 teks sekali, teks hoa khối (Bungee), dưới khung, trượt vào từ phải.
+- Chữ nhấn hồng sen #FF2E93: tên mục, con số. Khoảng 1 teks mỗi 7 detik.
 
 ## Zoom
-- Punch 1,15× ngắn (0,6 giây) ở chữ đầu mỗi mục và ở chữ mạnh trong phần giải thích. 8–15 lần mỗi phút, cách nhau ≥ 3 giây.
+- Punch 1,15× pendek (0,6 detik) ở teks đầu mỗi mục và ở teks kuat trong phần giải thích. 8–15 lần mỗi menit, cách nhau ≥ 3 detik.
 - Zoom gần thẻ đồ hoạ thì code tự nhường cho đồ hoạ.
 
 ## Đồ hoạ
-- Mỗi mục 1 `title_card`, `at` = chữ người nói bắt đầu mục ("thứ nhất", "số một", "cách 1"), `until` = hết câu nêu tên mục.
-  - `kicker`: "#1", "#2", "#3"… đúng thứ tự người nói.
-  - `title`: tên mục ≤ 28 ký tự, lấy đúng chữ người nói ("Không mua trả góp").
-- Mục có một con số đáng nhớ: `counter` nhỏ ở chính chữ số đó, không chồng title_card.
-- Cuối clip 1 `checklist` tổng kết, mỗi ý là tên một mục (≤ 30 ký tự), `ok: true`.
-  - Người nói có nhắc lại các mục: `word` của từng ý là chữ lúc nhắc.
-  - Người nói không nhắc lại: đặt checklist trên câu cuối, `word` các ý rải đều trên các chữ của câu đó, cách nhau ≥ 0,4 giây.
-- Clip "lỗi/điều không nên" thì checklist dùng `ok: false` (dấu X).
-- Số thứ tự trên thẻ phải khớp lời. Người nói đếm ngược (#5 → #1) thì thẻ cũng đếm ngược.
+- Mỗi mục 1 `title_card`, `at` = teks người nói mulai mục ("thứ nhất", "số một", "cách 1"), `until` = hết câu nêu tên mục.
+  - `kicker`: "#1", "#2", "#3"… benar urutan người nói.
+  - `title`: tên mục ≤ 28 karakter, lấy benar teks người nói ("Không mua kembalikan góp").
+- Mục có một con số đáng nhớ: `counter` nhỏ ở chính teks số đó, không chồng title_card.
+- Cuối clip 1 `checklist` total kết, mỗi ý là tên một mục (≤ 30 karakter), `ok: true`.
+  - Người nói có nhắc lại các mục: `word` của từng ý là teks lúc nhắc.
+  - Người nói không nhắc lại: atur checklist trên câu cuối, `word` các ý rải đều trên các teks của câu đó, cách nhau ≥ 0,4 detik.
+- Clip "galat/điều không nên" thì checklist pakai `ok: false` (dấu X).
+- Số urutan trên thẻ phải khớp lời. Người nói đếm ngược (#5 → #1) thì thẻ lamang đếm ngược.
 
 ## Tiếng động
 - Code tự gắn "swipe" ở mỗi zoom, "whoosh" khi title_card vào, "tick" mỗi ý checklist.
-- Mày thêm "success" ở chữ cuối cùng của clip nếu là lời khuyên tích cực.
+- Mày tambah "success" ở teks terakhir của clip nếu là lời khuyên tích cực.
 
 ## Nhạc
 - "retro-8bit" (kiểu game qua màn) −23 dB.
 
-## Tự kiểm
-- Đủ N thẻ title_card cho N mục, không thiếu, không trùng số.
-- Checklist cuối có đúng N ý, cùng thứ tự với thẻ.
-- Không có 2 đồ hoạ lớn chồng nhau.
+## Tự periksa
+- Đủ N thẻ title_card cho N mục, không kurang, không duplikat số.
+- Checklist cuối có benar N ý, cùng urutan với thẻ.
+- Tidak ada 2 đồ hoạ lớn chồng nhau.

@@ -1,4 +1,4 @@
-/* Gói mẫu: nhãn nguồn (Gốc / Của tôi / Cộng đồng), hộp Nhập gói, trang Gói của tôi. Dùng lại token của style.css. */
+/* Paket template: nhãn nguồn (Gốc / Của tôi / Cộng đồng), hộp Nhập gói, trang Gói của tôi. Dùng lại token của style.css. */
 .src { display: inline-flex; align-items: center; font: 600 11px/1 var(--mono); letter-spacing: .02em; padding: 3px 6px; border-radius: 5px; border: 1px solid var(--line); color: var(--ink-3); white-space: nowrap; margin-right: 6px; vertical-align: 1px; }
 .src-local { color: #7FB7FF; border-color: rgba(127,183,255,.45); }
 .src-pack { color: var(--warn); border-color: rgba(242,201,76,.45); }

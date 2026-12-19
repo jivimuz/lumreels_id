@@ -1,16 +1,16 @@
-"""Tải/lấy video tham chiếu của mẫu và tách khung hình để viết guidance.
+"""Tải/lấy video referensi của mẫu và tách bingkai để tulis guidance.
 
-Video tham chiếu là tài liệu RIÊNG trên máy mày: thư mục templates/ref/ và templates/private/
-nằm trong .gitignore, không đưa lên repo. Chỉ dùng video mày tự quay/tự dựng hoặc có quyền dùng.
+Video referensi là dokumentasi RIÊNG trên máy mày: folder templates/ref/ và templates/private/
+nằm trong .gitignore, không đưa lên repo. Chỉ pakai video mày tự quay/tự dựng hoặc có quyền pakai.
 
-Nguồn danh sách: templates/private/refs.json (mặc định) — mảng các mục
+Nguồn danh sách: templates/private/refs.json (default) — mảng các mục
     {"id": "106", "file": "D:/quay/mau-106.mp4"}          # file trên máy
     {"id": "107", "url": "https://..."}                    # link (tải bằng yt-dlp)
-(file cũ templates/private/manifest.source.json dạng {"id", "youtube"} vẫn đọc được).
+(file lama templates/private/manifest.source.json dạng {"id", "youtube"} vẫn baca được).
 
-Mỗi mẫu ra: templates/ref/<id>/video.mp4, frames/f_01..16.jpg (2 khung/giây),
-sheet.jpg (lưới 4x4 đọc trái→phải, trên→dưới), audio.m4a, info.json.
-Chạy lại an toàn: mẫu đã có sheet.jpg thì bỏ qua.
+Mỗi mẫu ra: templates/ref/<id>/video.mp4, frames/f_01..16.jpg (2 khung/detik),
+sheet.jpg (lưới 4x4 baca trái→phải, trên→dưới), audio.m4a, info.json.
+Chạy lại aman: mẫu sudah ada sheet.jpg thì lewati.
 Dùng:
     python tools/fetch_refs.py [id ...]
     python tools/fetch_refs.py --file <video.mp4> <id>     # 1 video trên máy, không cần refs.json
@@ -66,7 +66,7 @@ def main():
         return
     items = load_items()
     if not items:
-        sys.exit("Chưa có danh sách: tạo templates/private/refs.json hoặc dùng --file <video> <id>")
+        sys.exit("Chưa có danh sách: buat templates/private/refs.json hoặc pakai --file <video> <id>")
     only = set(a.zfill(3) for a in args)
     ok, fail = 0, []
     for it in items:
@@ -88,7 +88,7 @@ def main():
                     fail.append((it["id"], "download: " + r.stderr.strip()[-200:]))
                     continue
             else:
-                fail.append((it["id"], "thiếu file/url"))
+                fail.append((it["id"], "kurang file/url"))
                 continue
         if extract(d, vid):
             ok += 1

@@ -1,7 +1,7 @@
-/* B-roll: hộp Kho cảnh của tôi / chọn cảnh / Tìm b-roll / khoá miễn phí (broll-ui.js), khối B-roll trong form tạo mới,
-   hàng B-roll trên timeline + bảng phải + lớp xem trước trong Studio. Token ở style.css + create.css. */
+/* B-roll: hộp Pustaka klip saya / pilih cảnh / Tìm b-roll / khoá miễn phí (broll-ui.js), khối B-roll trong form buat baru,
+   hàng B-roll trên timeline + bảng phải + lớp pratinjau trong Studio. Token ở style.css + create.css. */
 
-/* ---- form tạo mới ---- */
+/* ---- form buat baru ---- */
 .cr-bract { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
 .cr-bract .btn[hidden] { display: none; }
 .cr-rhint.warn { color: var(--warn); }
@@ -82,7 +82,7 @@ dialog.br-dlg[open] { display: flex; }
 .br-sh b { font-size: 15px; }
 .br-sh .br-q { flex: 1 1 160px; max-width: 280px; min-height: 34px; font-size: 13px; }
 
-/* ---- Studio: hàng B-roll, bảng phải, lớp xem trước ---- */
+/* ---- Studio: hàng B-roll, bảng phải, lớp pratinjau ---- */
 .studio { --tl-h: 330px; }
 .tl-labs .lab[data-k="broll"], .r-broll { height: 40px; }
 .st-tl[data-focus="broll"] .r-broll { opacity: 1; background: linear-gradient(90deg, rgba(255,107,44,.05), rgba(255,107,44,.02)); }
@@ -113,7 +113,7 @@ dialog.br-dlg[open] { display: flex; }
   .studio { --tl-h: 300px; }
   .tl-labs .lab[data-k="broll"], .r-broll { height: 34px; }
   .br-head, .br-body { padding-left: 14px; padding-right: 14px; }
-  /* tiêu đề dài ("AI chọn đoạn b-roll") không bị cắt: xuống dòng, chữ nhỏ hơn, nút Đóng chỉ còn biểu tượng */
+  /* judul panjang ("AI pilih đoạn b-roll") không terpotong: xuống dòng, teks nhỏ hơn, nút Đóng chỉ còn biểu tượng */
   .br-head h2 { white-space: normal; overflow: visible; font-size: 20px; overflow-wrap: anywhere; }
   .br-head .br-x span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
   .br-head .br-x { min-width: 44px; min-height: 44px; justify-content: center; }
@@ -121,10 +121,10 @@ dialog.br-dlg[open] { display: flex; }
   .br-tabs { min-width: 0; width: 100%; }
 }
 @media (prefers-reduced-motion: reduce) { .br-th video { display: none; } }
-/* biểu tượng nét (hộp mở từ form tạo mới nằm ngoài .studio) */
+/* biểu tượng nét (hộp buka từ form buat baru nằm ngoài .studio) */
 .br-dlg .ic, .cr-bract .ic { width: 18px; height: 18px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round; }
 .br-dlg .ic .fill, .cr-bract .ic .fill { fill: currentColor; stroke: none; }
-/* form tạo mới: nhãn "B-ROLL" không gãy dòng (cột trái hẹp) */
+/* form buat baru: nhãn "B-ROLL" không gãy dòng (cột trái hẹp) */
 #crBrollBlk .cr-h > span { white-space: nowrap; flex: none; }
 #crBrollBlk .cr-h > small { min-width: 0; text-align: right; }
 /* timeline màn hẹp: nút "Thêm b-roll ở đây" thu thành biểu tượng (tên ở aria-label/title) */
@@ -132,7 +132,7 @@ dialog.br-dlg[open] { display: flex; }
   .tl-addb { padding: 0; width: 36px; min-width: 36px; justify-content: center; margin-left: 0; }
   .tl-addb > span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 }
-/* thêm nút b-roll vào thanh timeline: màn ≤ 420 px thu thanh zoom để vừa 375 px (không cuộn ngang) */
+/* tambah nút b-roll vào thanh timeline: màn ≤ 420 px thu thanh zoom để vừa 375 px (không cuộn ngang) */
 @media (max-width: 420px) {
   .tl-bar { gap: 0; }
   .tl-zoomer { gap: 2px; min-width: 0; }
@@ -171,7 +171,7 @@ dialog.br-dlg[open] { display: flex; }
 }
 @media (pointer: coarse) { .br-seg input { min-height: 44px; } }
 
-/* ---- Kho cảnh: tìm trên YouTube (kết quả + trình phát + điểm đầu/cuối) ---- */
+/* ---- Kho cảnh: cari trên YouTube (hasil + trình phát + điểm đầu/cuối) ---- */
 .br-yttabs { min-width: 0; }
 .br-yttabs button { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 44px; }
 .br-ytpane { display: grid; gap: 10px; min-width: 0; }
@@ -232,7 +232,7 @@ dialog.br-dlg[open] { display: flex; }
 .br-ytpick .br-ytprog progress { flex: 1 1 100%; min-width: 0; }
 .br-ytpane .br-ytform .br-search { flex: 1 1 160px; }
 
-/* ---- AI chọn đoạn: ô tích trên kết quả, khay dưới cùng, danh sách đề xuất ---- */
+/* ---- AI pilih đoạn: ô tích trên hasil, khay dưới cùng, danh sách đề ekspor ---- */
 .br-ytitem { position: relative; }
 .br-card { position: relative; }
 .br-aichk { position: absolute; right: 6px; top: 6px; z-index: 2; display: inline-flex; align-items: center; gap: 6px; min-height: 32px; padding: 0 10px 0 8px; border-radius: 99px; background: rgba(0,0,0,.72); color: #fff; font: 600 12px var(--sans); cursor: pointer; border: 1px solid rgba(255,255,255,.25); }

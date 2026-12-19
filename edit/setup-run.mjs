@@ -1,5 +1,5 @@
-// Chạy edit/setup.mjs từ giao diện (nút "Cài ngay"): một lúc chỉ 1 lần cài, giữ ~200 dòng log cuối để trang web xem tiến độ.
-// Dòng cuối của setup là chữ trạng thái: READY | NEED_PYTHON | NEED_FFMPEG | NEED_NETWORK | NEED_NPM.
+// Chạy edit/setup.mjs từ antarmuka (nút "Cài ngay"): sesaat chỉ 1 lần pasang, giữ ~200 dòng log cuối để trang web lihat tiến độ.
+// Dòng cuối của setup là teks status: READY | NEED_PYTHON | NEED_FFMPEG | NEED_NETWORK | NEED_NPM.
 import path from 'node:path';
 import { spawn } from 'node:child_process';
 import { EDIT, ROOT } from './env.mjs';
@@ -7,16 +7,16 @@ import { EDIT, ROOT } from './env.mjs';
 const WORDS = new Set(['READY', 'NEED_PYTHON', 'NEED_FFMPEG', 'NEED_NETWORK', 'NEED_NPM']);
 const MAX_LINES = 200;
 
-// Bước người dùng thấy, đoán theo dòng log setup in ra
+// Bước pengguna thấy, đoán theo dòng log setup in ra
 const STEPS = [
   [/^Thiếu ffmpeg/i, 'Kiểm tra ffmpeg'],
   [/^Tạo môi trường Python/i, 'Tạo môi trường Python'],
   [/^Cài gói Python/i, 'Cài gói Python (vài trăm MB)'],
-  [/cuBLAS|cuDNN/i, 'Cài phần chạy bằng GPU (~2 GB)'],
+  [/cuBLAS|cuDNN/i, 'Cài phần jalankan bằng GPU (~2 GB)'],
   [/fetching the .*model/i, 'Tải model nhận mặt, người'],
-  [/fonts ready/i, 'Chuẩn bị font phụ đề'],
+  [/fonts ready/i, 'Chusembunyikan bị font subtitle'],
   [/^Model chép lời/i, 'Tải model chép lời (~3 GB, lâu nhất)'],
-  [/^Dung lượng/i, 'Kiểm tra lần cuối'],
+  [/^Dung lượng/i, 'Kiểm tra terakhir kali'],
 ];
 
 let run = null; // {proc, lines[], step, startedAt, endedAt, code, word}
@@ -46,7 +46,7 @@ function feed(stream) {
 export function installStatus() {
   if (!run) return { running: false, started: false };
   const running = run.code === null;
-  // Lỗi cần người dùng tự làm (cài Python/ffmpeg): dòng ngay trước chữ trạng thái là lời hướng dẫn
+  // Galat cần pengguna tự làm (pasang Python/ffmpeg): dòng ngay trước teks status là lời panduan
   let hint = '';
   if (!running && run.word && run.word !== 'READY') {
     const i = run.lines.lastIndexOf(run.word);
@@ -61,9 +61,9 @@ export function installStatus() {
   };
 }
 
-/** Bắt đầu cài. Trả {started:true} hoặc {started:false, reason}. */
+/** Bắt đầu pasang. Trả {started:true} hoặc {started:false, reason}. */
 export function startInstall() {
-  if (run && run.code === null) return { started: false, reason: 'đang cài rồi' };
+  if (run && run.code === null) return { started: false, reason: 'đang pasang rồi' };
   run = { proc: null, lines: [], step: 'Bắt đầu', startedAt: Date.now(), endedAt: 0, code: null, word: '' };
   const proc = spawn(process.execPath, [path.join(EDIT, 'setup.mjs')], {
     cwd: ROOT, windowsHide: true, stdio: ['ignore', 'pipe', 'pipe'],
@@ -72,7 +72,7 @@ export function startInstall() {
   run.proc = proc;
   feed(proc.stdout); feed(proc.stderr);
   const cur = run;
-  proc.on('error', (e) => { push('Không chạy được setup: ' + e.message); cur.code = -1; cur.endedAt = Date.now(); });
+  proc.on('error', (e) => { push('Không jalankan được setup: ' + e.message); cur.code = -1; cur.endedAt = Date.now(); });
   proc.on('close', (code) => { if (cur.code === null) { cur.code = code ?? -1; cur.endedAt = Date.now(); } });
   return { started: true };
 }

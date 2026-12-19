@@ -1,12 +1,12 @@
-"""Đọc danh sách câu bằng VieNeu-TTS (chạy trên máy), nạp mô hình 1 lần.
+"""Membaca daftar kalimat dengan VieNeu-TTS (lokal), memuat model 1 kali.
 
   python engine/audio/tts_vieneu.py <jobs.json>
-  jobs.json: [{"text": "...", "out": "đường/dẫn.wav", "voice": "Hải Đăng"}, ...]
-  Giọng nhân bản: thay "voice" bằng "clone": {"wav": "ref.wav", "npz": "ref.npz", "text": "lời đoạn mẫu"}.
-    - có ref.npz (speaker embedding + mã âm đã mã hoá sẵn) → dùng thẳng, không mã hoá lại;
-    - chưa có → encode_reference(ref.wav) rồi ghi ref.npz cho lần sau (VieNeu v3 Turbo trả (speaker_emb, codes));
-    - bản VieNeu không mã hoá kiểu đó → infer(ref_audio=wav, ref_text=text) mỗi câu.
-In 1 dòng JSON mỗi câu xong: {"out": ..., "ok": true} hoặc {"out": ..., "ok": false, "error": ...}.
+  jobs.json: [{"text": "...", "out": "path/ke/file.wav", "voice": "Hải Đăng"}, ...]
+  Suara kloning: ganti "voice" dengan "clone": {"wav": "ref.wav", "npz": "ref.npz", "text": "teks sampel"}.
+    - jika ref.npz tersedia (speaker embedding + kode audio) → pakai langsung tanpa encode ulang;
+    - jika belum ada → encode_reference(ref.wav) lalu simpan ref.npz (VieNeu v3 Turbo mengembalikan (speaker_emb, codes));
+    - versi VieNeu tanpa encoding tersebut → infer(ref_audio=wav, ref_text=text) per kalimat.
+Cetak 1 baris JSON per kalimat selesalah: {"out": ..., "ok": true} atau {"out": ..., "ok": false, "error": ...}.
 """
 import json
 import os
@@ -16,7 +16,7 @@ sys.stdout.reconfigure(encoding="utf-8", errors="replace")
 
 
 def load_clone(tts, c, cache):
-    """Giọng nhân bản → kwargs cho tts.infer (cache trong tiến trình theo đường dẫn ref.wav)."""
+    """Suara kloning → kwargs untuk tts.infer (cache dalam proses berdasarkan path ref.wav)."""
     key = c["wav"]
     if key in cache:
         return cache[key]
@@ -43,7 +43,7 @@ def load_clone(tts, c, cache):
                     os.replace(tmp, npz)
                 kw = {"voice": {"speaker_emb": emb, "codes": None if codes is None else codes_arr}}
         except Exception as e:  # noqa: BLE001
-            print(json.dumps({"warn": f"encode_reference lỗi, dùng ref_audio: {e}"}, ensure_ascii=False), flush=True)
+            print(json.dumps({"warn": f"encode_reference galat, pakai ref_audio: {e}"}, ensure_ascii=False), flush=True)
     if kw is None:
         kw = {"ref_audio": c["wav"], "ref_text": c.get("text") or None}
     cache[key] = kw
@@ -59,7 +59,7 @@ def main():
     clones = {}
     for j in jobs:
         err = None
-        for _ in range(3):  # VieNeu thỉnh thoảng lỗi, thử lại
+        for _ in range(3):  # VieNeu thỉnh thoảng galat, coba lagi
             try:
                 if j.get("clone"):
                     kw = load_clone(tts, j["clone"], clones)

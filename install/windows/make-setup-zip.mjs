@@ -1,7 +1,7 @@
-// Đóng gói bộ cài Windows thành dist/LumReels-Setup.zip (LumReels-Setup.cmd + install.ps1 + README.txt)
-// và in mã SHA-256 để dán vào ghi chú phát hành.
-// Chạy: node install/windows/make-setup-zip.mjs
-// Bộ cài không tự tải script nào: .cmd chỉ chạy install.ps1 nằm cùng thư mục sau khi giải nén.
+// Kemas pemasang Windows menjadi dist/LumReels-Setup.zip (LumReels-Setup.cmd + install.ps1 + README.txt)
+// dan cetak hash SHA-256 untuk catatan rilis.
+// Jalankan: node install/windows/make-setup-zip.mjs
+// Pemasang tidak mengunduh skrip lain: .cmd hanya menjalankan install.ps1 di folder yang sama setelah diekstrak.
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { mkdirSync, readFileSync, rmSync, writeFileSync, copyFileSync } from 'node:fs';

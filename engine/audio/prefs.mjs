@@ -3,10 +3,10 @@
 // "auto" = để AI chọn theo §9 guidance và viết scene/audio.json. Lúc trộn, tuỳ chọn cố định ghi đè audio.json.
 import { spawnSync } from 'node:child_process';
 import { MUSIC_STYLES, MUSIC_LIST } from './music.mjs';
-import { DEFAULT_VOICE, DEFAULT_VOICE_EN, voiceLang, detectLang, isKokoroVoice, edgeVoiceFor } from './voice.mjs';
+import { DEFAULT_VOICE, DEFAULT_VOICE_EN, DEFAULT_VOICE_ID, voiceLang, detectLang, isKokoroVoice, edgeVoiceFor } from './voice.mjs';
 import { isCloneVoice, readClone, listClones } from './voice-store.mjs';
 
-const PY = process.env.LUMREELS_PYTHON || 'python';
+const PY = process.env.LUMREELS_PYTHON || (process.platform === 'win32' ? 'python' : 'python3');
 
 /** Giọng VieNeu v3 Turbo có sẵn (preset). */
 export const VIENEU_VOICES = [
@@ -31,11 +31,17 @@ export const EDGE_VOICES = [
   { id: 'edge:en-US-AndrewNeural', name: 'Andrew (US, nam, edge-tts)', gender: 'nam', region: 'US', style: 'cần mạng', engine: 'edge', lang: 'en' },
   { id: 'edge:en-GB-SoniaNeural', name: 'Sonia (UK, nữ, edge-tts)', gender: 'nữ', region: 'UK', style: 'cần mạng', engine: 'edge', lang: 'en' },
   { id: 'edge:en-GB-RyanNeural', name: 'Ryan (UK, nam, edge-tts)', gender: 'nam', region: 'UK', style: 'cần mạng', engine: 'edge', lang: 'en' },
+  { id: 'edge:id-ID-ArdiNeural', name: 'Ardi (ID, nam, edge-tts)', gender: 'nam', region: 'ID', style: 'cần mạng', engine: 'edge', lang: 'id' },
+  { id: 'edge:id-ID-GadisNeural', name: 'Gadis (ID, nữ, edge-tts)', gender: 'nữ', region: 'ID', style: 'cần mạng', engine: 'edge', lang: 'id' },
 ];
 export const VOICE_SAMPLE_TEXT = 'Xin chào, đây là giọng đọc thử của Lumfin.';
 export const VOICE_SAMPLE_TEXT_EN = 'Hi there, this is a voice sample from Lumfin. Save twelve percent more every month.';
+export const VOICE_SAMPLE_TEXT_ID = 'Halo, ini contoh suara dari Lumfin. Hemat dua belas persen lebih setiap bulan.';
 /** Câu nghe thử theo ngôn ngữ của giọng. */
-export const sampleTextFor = (voice) => (voiceLang(voice) === 'en' ? VOICE_SAMPLE_TEXT_EN : VOICE_SAMPLE_TEXT);
+export const sampleTextFor = (voice) => {
+  const lang = voiceLang(voice);
+  return lang === 'en' ? VOICE_SAMPLE_TEXT_EN : lang === 'id' ? VOICE_SAMPLE_TEXT_ID : VOICE_SAMPLE_TEXT;
+};
 export { voiceLang, detectLang };
 
 const hasPyModule = (m) => spawnSync(PY, ['-c', `import importlib.util,sys;sys.exit(0 if importlib.util.find_spec('${m}') else 1)`], { windowsHide: true, timeout: 20000 }).status === 0;
@@ -46,20 +52,20 @@ export function ttsAvailable(refresh = false) {
   return tools;
 }
 
-/** Giọng mặc định cho 1 ngôn ngữ ('vi' | 'en'). */
-export const defaultVoiceFor = (lang) => (lang === 'en' ? DEFAULT_VOICE_EN : DEFAULT_VOICE);
+/** Giọng mặc định cho 1 ngôn ngữ ('vi' | 'en' | 'id'). */
+export const defaultVoiceFor = (lang) => (lang === 'en' ? DEFAULT_VOICE_EN : lang === 'id' ? DEFAULT_VOICE_ID : DEFAULT_VOICE);
 
 /** { engine, speaker, lang } cho 1 giá trị voice. VieNeu/Kokoro không có trên máy → rơi về edge-tts cùng ngôn ngữ, cùng giới. */
 export function voiceEngine(voice) {
+  const clean = String(voice || '').replace(/^edge:/, '');
   const lang = voiceLang(voice);
   // giọng nhân bản (vc-…): chỉ VieNeu đọc được, và chỉ đọc tiếng Việt (Kokoro không nhân bản giọng)
-  if (isCloneVoice(voice)) return ttsAvailable().vieneu ? { engine: 'vieneu', speaker: voice, lang: 'vi', clone: true } : { engine: 'edge', speaker: edgeVoiceFor(voice), lang: 'vi' };
-  if (String(voice).startsWith('edge:')) return { engine: 'edge', speaker: voice.slice(5), lang };
-  if (/^[a-z]{2}-[A-Z]{2}-\w+Neural$/.test(voice)) return { engine: 'edge', speaker: voice, lang };
-  if (isKokoroVoice(voice)) return ttsAvailable().kokoro ? { engine: 'kokoro', speaker: voice, lang } : { engine: 'edge', speaker: edgeVoiceFor(voice), lang };
+  if (isCloneVoice(voice)) return ttsAvailable().vieneu ? { engine: 'vieneu', speaker: voice, lang: 'vi', clone: true } : { engine: 'edge', speaker: edgeVoiceFor(clean), lang: 'vi' };
+  if (String(voice).startsWith('edge:') || /^[a-z]{2}-[A-Z]{2}-\w+Neural$/.test(clean)) return { engine: 'edge', speaker: clean, lang };
+  if (isKokoroVoice(clean)) return ttsAvailable().kokoro ? { engine: 'kokoro', speaker: clean, lang } : { engine: 'edge', speaker: edgeVoiceFor(clean), lang };
   if (!ttsAvailable().vieneu) {
     const v = VIENEU_VOICES.find((x) => x.id === voice);
-    return { engine: 'edge', speaker: v?.gender === 'nữ' ? 'vi-VN-HoaiMyNeural' : 'vi-VN-NamMinhNeural', lang };
+    return { engine: 'edge', speaker: clean || (v?.gender === 'nữ' ? 'vi-VN-HoaiMyNeural' : 'vi-VN-NamMinhNeural'), lang };
   }
   return { engine: 'vieneu', speaker: voice, lang };
 }
@@ -111,11 +117,14 @@ export function applyAudioPrefs(spec, prefs) {
   else if (!out.music && !spec && prefs.fallbackStyle) out.music = { style: prefs.fallbackStyle };
   if (!p.sfx) out.sfx = [];
   if (p.voice === 'none') out.voice = null;
-  else if (p.voice !== 'auto' && out.voice?.lines?.length) {
+  else if (p.voice !== 'auto') {
     const ve = voiceEngine(p.voice);
-    out.voice = { ...out.voice, speaker: ve.speaker, engine: ve.engine };
+    out.voice = { ...(out.voice || {}), speaker: ve.speaker, engine: ve.engine, lines: out.voice?.lines || [] };
+  } else if (!out.voice && prefs?.fallbackVoice) {
+    const ve = voiceEngine(prefs.fallbackVoice);
+    out.voice = { speaker: ve.speaker, engine: ve.engine, lines: [] };
   }
-  if (!out.music && !(out.sfx || []).length && !out.voice?.lines?.length) return null;
+  if (!out.music && !(out.sfx || []).length && !out.voice) return null;
   return out;
 }
 
@@ -134,13 +143,13 @@ export function audioOptions() {
   ].filter(Boolean);
   return {
     music: [{ id: 'auto', name: 'Tự chọn theo mẫu' }, { id: 'none', name: 'Không nhạc' }, ...MUSIC_LIST.map((m) => ({ id: m.name, name: m.name, desc: m.desc }))],
-    // giọng có `lang` ('vi' | 'en'): UI nhóm theo <optgroup>. "auto" = đoán ngôn ngữ từ nội dung (có dấu tiếng Việt → vi).
+    // giọng có `lang` ('en' | 'id'): UI nhóm theo <optgroup>. "auto" = đoán ngôn ngữ từ nội dung.
     voices: [{ id: 'auto', name: 'Theo mẫu (chỉ đọc khi mẫu có lời)' }, { id: 'none', name: 'Không lời đọc' },
-      ...(t.vieneu ? cloneVoices() : []), ...(t.vieneu ? VIENEU_VOICES : []), ...edge('vi'), ...(t.kokoro ? KOKORO_VOICES : []), ...edge('en')],
-    langs: [{ id: 'vi', name: 'Tiếng Việt' }, { id: 'en', name: 'English' }],
+      ...(t.kokoro ? KOKORO_VOICES : []), ...edge('en'), ...edge('id')],
+    langs: [{ id: 'en', name: 'English' }, { id: 'id', name: 'Bahasa Indonesia' }],
     vieneu: t.vieneu, kokoro: t.kokoro, edgeTts: t.edge,
     hint: hints.length ? hints.join(' · ') : null,
     hints,
-    sampleText: VOICE_SAMPLE_TEXT, sampleTextEn: VOICE_SAMPLE_TEXT_EN,
+    sampleText: VOICE_SAMPLE_TEXT, sampleTextEn: VOICE_SAMPLE_TEXT_EN, sampleTextId: VOICE_SAMPLE_TEXT_ID,
   };
 }

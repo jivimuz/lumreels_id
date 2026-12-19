@@ -1,7 +1,7 @@
-// Tab "Edit video của bạn" = màn TẠO MỚI 3 bước: Clip → Cách dựng (lưới thẻ dọc) → Dựng (tiến độ, xong mở Studio).
-// Bước 1 có luôn danh sách các bản đã dựng (bấm → Studio #/edit/<id>). Cột trái: clip, nhạc nền, độ dài, tên riêng, dặn thêm.
+// Tab "Edit video của bạn" = màn TẠO MỚI 3 langkah: Clip → Cách dựng (lưới thẻ dọc) → Dựng (tiến độ, xong buka Studio).
+// Bước 1 có luôn danh sách các bản đã dựng (klik → Studio #/edit/<id>). Cột trái: clip, musik latar, panjang, tên riêng, dặn tambah.
 // API: GET /api/edit-options, GET/POST /api/edit-setup, GET/POST /api/edits, GET/DELETE /api/edits/:id (edit/http.mjs).
-// Chữ từ server / gói (tên cách dựng, tên file) chỉ vào DOM qua textContent (luật P2, L9).
+// Chữ từ server / gói (tên gaya edit, tên file) chỉ vào DOM qua textContent (luật P2, L9).
 import { $, $$, el, t, I, fmtMB, fmtDur, safeUrl, store as ls } from './util.js';
 import { styleCard, markCards, wireDemoHover, openStyleDetail, styleName, styleSummary } from './style-lib.js';
 import { openLibrary, openKeys } from './broll-ui.js';
@@ -17,13 +17,15 @@ function show(which) {
   $('main.layout').hidden = which !== 'tpl';
   $('#editTab').hidden = which !== 'edit';
   const lg = $('#longTab'); if (lg) lg.hidden = which !== 'long';
-  try { localStorage.setItem('lumreels.tab', which); } catch { /* bỏ qua */ }
+  const yt = $('#youtubeTab'); if (yt) yt.hidden = which !== 'youtube';
+  try { localStorage.setItem('lumreels.tab', which); } catch { /* lewati */ }
   if (which === 'edit' && !S.opts && !S.noServer) init();
   if (which === 'edit' && location.hash !== '#edit' && !/^#\/edit\//.test(location.hash)) history.replaceState(null, '', '#edit');
   if (which === 'long' && !/^#long(\/|$)/.test(location.hash)) history.replaceState(null, '', '#long');
   if (which !== 'long' && /^#long(\/|$)/.test(location.hash)) history.replaceState(null, '', which === 'edit' ? '#edit' : location.pathname + location.search);
   if (which === 'tpl' && location.hash === '#edit') history.replaceState(null, '', location.pathname + location.search);
-  window.dispatchEvent(new CustomEvent('lumreels:tab', { detail: { tab: which } })); // long.js nạp khi tab mở
+  if (which === 'youtube' && location.hash === '#edit') history.replaceState(null, '', location.pathname + location.search);
+  window.dispatchEvent(new CustomEvent('lumreels:tab', { detail: { tab: which } })); // long.js nạp khi tab buka
 }
 tabs.forEach((x) => x.addEventListener('click', () => show(x.dataset.tab)));
 document.addEventListener('keydown', (e) => {
@@ -31,9 +33,9 @@ document.addEventListener('keydown', (e) => {
   const list = [...tabs]; const i = list.indexOf(document.activeElement);
   const n = list[(i + (e.key === 'ArrowRight' ? 1 : list.length - 1)) % list.length]; n.focus(); n.click();
 });
-// mở Studio từ tab Cắt clip dài → nút "về" của Studio (#edit) quay lại đúng hồ sơ clip dài
+// buka Studio từ tab Cắt clip panjang → nút "về" của Studio (#edit) quay lại benar hồ sơ clip panjang
 function backToLong() {
-  let b = null; try { b = sessionStorage.getItem('lumreels.back'); sessionStorage.removeItem('lumreels.back'); } catch { /* bỏ qua */ }
+  let b = null; try { b = sessionStorage.getItem('lumreels.back'); sessionStorage.removeItem('lumreels.back'); } catch { /* lewati */ }
   const m = /^long:(L\d{12}-[0-9a-f]{4})$/.exec(b || '');
   return m ? `#long/${m[1]}` : null;
 }
@@ -41,7 +43,7 @@ window.addEventListener('hashchange', () => {
   if (location.hash === '#edit') { const b = backToLong(); if (b) { history.replaceState(null, '', b); show('long'); window.dispatchEvent(new HashChangeEvent('hashchange')); } else show('edit'); }
   else if (/^#long(\/|$)/.test(location.hash)) show('long');
 });
-// đóng Studio → về màn tạo mới, tải lại danh sách (có thể vừa xuất bản mới); về từ clip dài → tab Cắt clip dài
+// tutup Studio → về màn buat baru, tải lại danh sách (dapat vừa ekspor versi baru); về từ clip panjang → tab Cắt clip panjang
 window.addEventListener('lumreels:studio', (e) => {
   if (e.detail.open || /^#reel\//.test(location.hash)) return;
   if (/^#long(\/|$)/.test(location.hash)) { show('long'); return; }
@@ -62,7 +64,7 @@ async function init() {
   renderBroll(); loadBroll();
 }
 
-// ---- b-roll: Tắt · Chỉ cảnh của tôi · Của tôi + cảnh miễn phí (mặc định: có cảnh trong kho → Chỉ cảnh của tôi) ----
+// ---- b-roll: Tắt · Chỉ cảnh của tôi · Của tôi + cảnh miễn phí (default: có cảnh trong kho → Chỉ cảnh của tôi) ----
 const BR_MODES = [['off', 'cr.brOff'], ['mine', 'cr.brMine'], ['free', 'cr.brFree']];
 async function loadBroll() {
   try { S.br = await fetch('/api/broll/lib', { cache: 'no-store' }).then((r) => r.json()); } catch { S.br = null; }
@@ -89,7 +91,7 @@ $('#crBroll')?.addEventListener('click', (e) => {
 $('#crBrollLib')?.addEventListener('click', () => openLibrary({ onChange: (lib) => { S.br = lib; if (!S.brTouched) S.broll = lib.items.length ? 'mine' : 'off'; renderBroll(); } }));
 $('#crBrollKey')?.addEventListener('click', () => openKeys({ onSaved: () => loadBroll() }));
 
-// ---- bước ----
+// ---- langkah ----
 function setStep(n) {
   if (n === 2 && !S.video) n = 1;
   S.step = n;
@@ -109,7 +111,7 @@ function setStep(n) {
 $('#crSteps').addEventListener('click', (e) => { const li = e.target.closest('li[data-step]'); if (li && !li.querySelector('button').disabled) setStep(Number(li.dataset.step)); });
 $('#crBack').addEventListener('click', () => setStep(Math.max(1, S.step - 1)));
 
-// ---- kiểu edit: thư viện (bước 1, xem trước khi có clip) + lưới chọn (bước 2) — thẻ dùng chung ở style-lib.js ----
+// ---- gaya edit: thư viện (langkah 1, pratinjau khi có clip) + lưới pilih (langkah 2) — thẻ pakai chung ở style-lib.js ----
 function renderStyles() {
   const list = S.opts?.styles || [];
   $('#edStyles').replaceChildren(...list.map((s) => styleCard(s, { on: s.id === S.style, variant: 'pick' })));
@@ -129,7 +131,7 @@ function renderStyleDesc() {
   more.addEventListener('click', () => showDetail(s));
   box.replaceChildren(styleSummary(s) + ' ', more);
 }
-/** Chọn kiểu theo id: lưu như cũ, đánh dấu ở cả thư viện lẫn lưới bước 2. */
+/** Chọn kiểu theo id: simpan như lama, tandai ở cả thư viện lẫn lưới langkah 2. */
 function selectStyle(id) {
   if (!styleById(id)) return;
   S.style = id; ls.set('lumreels.cr.style', S.style);
@@ -141,8 +143,8 @@ function pickStyle(b, focus) {
   selectStyle(b.dataset.id);
   if (focus) { b.focus(); b.scrollIntoView({ block: 'nearest' }); }
 }
-/** Hộp chi tiết; CHỈ nút chính mới chọn kiểu: có clip → sang bước 2, chưa có → mở chọn file (vẫn trong cú bấm của người dùng).
- *  Đóng hộp: focus về thẻ đang chọn ở lưới bước 2 (nếu đang ở bước 2), không thì về thẻ đã mở ở thư viện. */
+/** Hộp detail; CHỈ nút chính baru pilih kiểu: có clip → sang langkah 2, belum ada → buka pilih file (vẫn trong cú klik của pengguna).
+ *  Đóng hộp: focus về thẻ đang pilih ở lưới langkah 2 (nếu đang ở langkah 2), không thì về thẻ đã buka ở thư viện. */
 function showDetail(s) {
   openStyleDetail(s, {
     hasClip: !!S.video,
@@ -151,7 +153,7 @@ function showDetail(s) {
   });
 }
 $('#edStyles').addEventListener('click', (e) => { const b = e.target.closest('.sty'); if (b) pickStyle(b); });
-// thư viện: bấm thẻ chỉ mở chi tiết (chọn kiểu ở nút chính trong hộp)
+// thư viện: klik thẻ chỉ buka detail (pilih kiểu ở nút chính trong hộp)
 $('#edLib').addEventListener('click', (e) => {
   const b = e.target.closest('.sty'); if (!b) return;
   const s = styleById(b.dataset.id); if (s) showDetail(s);
@@ -172,10 +174,10 @@ window.addEventListener('lumreels:packs', async () => {
     S.opts = { ...S.opts, styles: o.styles };
     if (!styleById(S.style)) S.style = o.styles[0]?.id || null;
     renderStyles(); refreshFoot();
-  } catch { /* bỏ qua */ }
+  } catch { /* lewati */ }
 });
 
-// ---- nhạc nền: chip ----
+// ---- musik latar: chip ----
 function renderMusic() {
   const box = $('#crMusic');
   const chips = [['style', t('cr.musicStyle')], ...(S.opts?.music || []).map((m) => [m.id, m.id.charAt(0).toUpperCase() + m.id.slice(1), I.srv(m.desc)]), ['none', t('ed.noMusic')]];
@@ -197,14 +199,14 @@ $('#crMusic').addEventListener('click', (e) => {
 });
 $('#edMusicFile').addEventListener('change', (e) => { const f = e.target.files[0]; e.target.value = ''; if (!f) return; S.music = f; S.musicSel = 'file'; renderMusic(); refreshFoot(); });
 
-// ---- khung hình (tỉ lệ bản ra): 9:16 · 16:9 · 4:3 · 3:4 — clip ngang + 16:9 thì giữ nguyên khung, không cắt ----
+// ---- bingkai (rasio bản ra): 9:16 · 16:9 · 4:3 · 3:4 — clip ngang + 16:9 thì pertahankan khung, không cắt ----
 const RATIO_DIMS = { '9:16': [1080, 1920], '16:9': [1920, 1080], '4:3': [1440, 1080], '3:4': [1080, 1440] };
 S.ratio = RATIO_DIMS[ls.get('lumreels.cr.ratio')] ? ls.get('lumreels.cr.ratio') : '9:16';
 function renderRatio(focus) {
   $$('#crRatio .ratio').forEach((b) => { const on = b.dataset.ratio === S.ratio; b.classList.toggle('on', on); b.setAttribute('aria-checked', String(on)); b.tabIndex = on ? 0 : -1; if (on && focus) b.focus(); });
   const [w, h] = RATIO_DIMS[S.ratio];
   $('#crRatioSize').textContent = `${w}×${h}`;
-  // clip đã chọn: báo trước có cắt khung hay giữ nguyên
+  // clip đã pilih: báo trước có cắt khung hay pertahankan
   const v = $('#crClipVid'); const vw = v?.videoWidth; const vh = v?.videoHeight;
   const same = S.video && vw && vh && Math.abs(vw / vh - w / h) < 0.02 * (w / h);
   $('#crRatioHint').textContent = same ? t('cr.ratioSame') : t('cr.ratioHint.' + S.ratio.replace(':', 'x'));
@@ -217,7 +219,7 @@ $('#crRatio').addEventListener('keydown', (e) => {
   e.preventDefault(); const ids = Object.keys(RATIO_DIMS); setRatio(ids[(ids.indexOf(S.ratio) + d + ids.length) % ids.length], true);
 });
 
-// ---- độ dài bản ra ----
+// ---- panjang bản ra ----
 function renderLen() {
   const r = $('#crLen'); const auto = S.target == null;
   const s = styleById(S.style);
@@ -295,7 +297,7 @@ $('#crChange').addEventListener('click', () => $('#edVideo').click());
 drop.addEventListener('drop', (e) => pickVideo(e.dataTransfer.files[0]));
 const setErr = (x) => { $('#edErr').textContent = x; };
 
-// ---- chân trang: tóm tắt + nút chính ----
+// ---- chân trang: tóm matikan + nút chính ----
 function refreshFoot() {
   const sum = [];
   const s = styleById(S.style);
@@ -330,7 +332,7 @@ $('#edGo').addEventListener('click', () => {
   if (S.musicSel === 'none') fd.append('musicStyle', 'none');
   else if (S.musicSel !== 'style' && S.musicSel !== 'file') fd.append('musicStyle', S.musicSel);
   if (S.musicSel === 'file' && S.music) fd.append('music', S.music, S.music.name);
-  fd.append('video', S.video, S.video.name); // file sau cùng: trường chữ tới server trước
+  fd.append('video', S.video, S.video.name); // file terakhir: trường teks tới server trước
   S.uploading = true; setErr(''); refreshFoot();
   const lab = $('#edGo span');
   const xhr = new XMLHttpRequest();
@@ -338,7 +340,7 @@ $('#edGo').addEventListener('click', () => {
   xhr.upload.onprogress = (e) => { if (e.lengthComputable) lab.textContent = t('ed.uploading', { p: Math.round((e.loaded / e.total) * 100) }); };
   xhr.onload = () => {
     S.uploading = false; refreshFoot();
-    let j = {}; try { j = JSON.parse(xhr.responseText); } catch { /* bỏ qua */ }
+    let j = {}; try { j = JSON.parse(xhr.responseText); } catch { /* lewati */ }
     if (xhr.status !== 202) { setErr(j.error ? I.srv(j.error) : t('err.status', { s: xhr.status })); return; }
     follow(j); loadList();
   };
@@ -346,7 +348,7 @@ $('#edGo').addEventListener('click', () => {
   xhr.send(fd);
 });
 
-// ---- bước 3: tiến độ dựng ----
+// ---- langkah 3: tiến độ dựng ----
 function follow(job) { S.job = job; setStep(3); paintBuild(job); poll(); }
 async function poll() {
   clearTimeout(S.timer);
@@ -370,12 +372,38 @@ function paintBuild(v) {
   $('#crBuildStep').textContent = busy && steps.length && v.status !== 'queued' ? t('ed.stepOf', { i: i + 1, n: steps.length, step: I.srv(steps[i]), p: v.pct || 0 }) : '';
   $('#crBuildErr').textContent = v.status === 'error' ? I.srv(v.error || t('ed.err')) : '';
   const o = $('#crOpen'); o.hidden = !(v.status === 'done' && v.links?.out); o.href = `#/edit/${encodeURIComponent(v.id)}`;
+  const upYt = $('#crUploadYt'); upYt.hidden = !(v.status === 'done' && v.links?.out);
+  const reb = $('#crRebuild'); reb.hidden = !(v.status === 'done');
   const lg = $('#crLog'); lg.dataset.logId = v.id; lg.classList.toggle('bad', v.status === 'error'); lg.textContent = t(v.status === 'error' ? 'log.btnErr' : 'log.btn');
   const th = $('#crBuildThumb'); const pv = safeUrl(v.links?.previewFinal || v.links?.preview);
   th.style.backgroundImage = pv ? `url("${pv}")` : '';
   th.style.aspectRatio = (RATIO_DIMS[v.ratio] ? v.ratio : '9:16').replace(':', ' / ');
 }
 $('#crAnother').addEventListener('click', () => { clearTimeout(S.timer); S.job = null; S.video = null; renderClip(); setStep(1); });
+$('#crUploadYt').addEventListener('click', () => {
+  const ytTab = $$('.tab').find((x) => x.dataset.tab === 'youtube');
+  if (ytTab) ytTab.click();
+  else show('youtube');
+});
+$('#crRebuild').addEventListener('click', async () => {
+  const id = S.job?.id;
+  if (!id) return;
+  const reb = $('#crRebuild');
+  reb.disabled = true;
+  try {
+    const r = await fetch(`/api/edits/${encodeURIComponent(id)}/revise`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ instruction: 'render ulang' })
+    });
+    const j = await r.json();
+    if (r.ok) follow(j);
+    else setErr(j.error ? I.srv(j.error) : t('err.status', { s: r.status }));
+  } catch {
+    setErr(t('ed.sendFail'));
+  }
+  reb.disabled = false;
+});
 
 // ---- danh sách bản đã dựng ----
 async function loadList() {
@@ -383,7 +411,7 @@ async function loadList() {
   try { list = await fetch('/api/edits').then((r) => r.json()); } catch { return; }
   S.list = Array.isArray(list) ? list : [];
   renderList();
-  // có bản đã xuất → app.js có thể hiện gợi ý gắn sao (1 lần)
+  // có bản đã ekspor → app.js dapat tampilkan gợi ý gắn sao (1 lần)
   if (S.list.some((v) => v.status === 'done' && v.links?.out)) window.dispatchEvent(new CustomEvent('lumreels:video-done'));
 }
 const viewStyleName = (v) => { const s = styleById(v.style); return s ? styleName(s) : v.styleName || v.style; };
@@ -411,7 +439,7 @@ function renderList() {
     const del = el('button', 'cr-del', null, { type: 'button', 'aria-label': t('cr.delete', { name: v.sourceName || v.id }), 'data-id': v.id, title: t('ed.delete') });
     del.append(el('span', null, '×', { 'aria-hidden': 'true' }));
     del.disabled = busy;
-    const bad = v.status === 'error' || !!v.reviseError;
+    const bad = v.status === 'error';
     const lg = el('button', 'log-btn cr-log' + (bad ? ' bad' : ''), t(bad ? 'log.btnErr' : 'log.btn'), { type: 'button', 'data-log-kind': 'edit', 'data-log-id': v.id });
     card.append(a, del, lg);
     return card;
@@ -430,7 +458,7 @@ $('#edList').addEventListener('click', async (e) => {
   if (v && !(v.status === 'done' && v.links?.out)) { e.preventDefault(); follow(v); }
 });
 
-// ---- cài phần Edit video ----
+// ---- pasang phần Edit video ----
 const INSTALL_FAIL = new Set(['NEED_PYTHON', 'NEED_FFMPEG', 'NEED_NETWORK', 'NEED_NPM']);
 let installTimer = null; let lastInstall = null;
 function paintInstall(st) {
@@ -484,9 +512,9 @@ window.addEventListener('lumreels:lang', () => {
 });
 renderClip(); renderNames();
 
-// mở lại tab đã chọn lần trước; #/edit/<id> (Studio) cũng thuộc tab Edit
+// buka ulang tab đã pilih lần trước; #/edit/<id> (Studio) lamang thuộc tab Edit
 let saved = 'tpl';
-try { saved = localStorage.getItem('lumreels.tab') || 'tpl'; } catch { /* bỏ qua */ }
+try { saved = localStorage.getItem('lumreels.tab') || 'tpl'; } catch { /* lewati */ }
 if (location.hash === '#edit' || /^#\/edit\//.test(location.hash)) saved = 'edit';
 else if (/^#long(\/|$)/.test(location.hash)) saved = 'long';
 if (saved === 'long' && !$('#longTab')) saved = 'edit';

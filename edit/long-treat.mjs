@@ -1,5 +1,5 @@
-// Cắt clip dài — "edit thêm nếu gốc chưa sẵn": máy quyết cách xử lý từng ứng viên (decideTreat, bảng mục 7.1 của
-// docs/design/cat-clip-dai.md) và áp lên EDL của reel (applyTreat, gọi trong pipeline.buildEdl).
+// Cắt clip panjang — "edit tambah nếu gốc chưa sẵn": máy quyết cách xử lý từng ứng viên (decideTreat, bảng mục 7.1 của
+// docs/design/cat-clip-dai.md) và áp lên EDL của reel (applyTreat, panggil trong pipeline.buildEdl).
 // treat: {reframe: 'face'|'fill'|'none', captions: 'on'|'off', graphics: 'on'|'off', zoom: 'on'|'off', cut: 'tidy'|'keep', why: [mã], multi?}
 
 export const TREAT_KEYS = ['reframe', 'captions', 'graphics', 'zoom', 'cut'];
@@ -9,8 +9,8 @@ const RATIO_WH = { '9:16': 9 / 16, '16:9': 16 / 9, '4:3': 4 / 3, '3:4': 3 / 4 };
 const median = (xs) => { if (!xs.length) return 0; const s = [...xs].sort((a, b) => a - b); const m = s.length >> 1; return s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2; };
 
 /**
- * Tóm tắt hình trong [start, end] (giây nguồn) từ visual.json: số mặt thường gặp, tỉ lệ khung có mặt, cỡ mặt lớn nhất
- * (theo chiều cao khung nội dung), số cảnh cắt/phút, bố cục.
+ * Tóm matikan hình trong [start, end] (detik nguồn) từ visual.json: số mặt thường gặp, rasio khung có mặt, cỡ mặt terbesar
+ * (theo chiều cao khung konten), số cảnh cắt/menit, bố cục.
  */
 export function visualWindow(visual, start, end) {
   if (!visual || !Array.isArray(visual.faces)) return null;
@@ -34,15 +34,15 @@ export function visualWindow(visual, start, end) {
   return { layout, faces, faceShare: +faceShare.toFixed(2), faceHeight, shotsPerMin };
 }
 
-/** Tỉ lệ (rộng/cao) của khung nội dung (bỏ viền đen) trong visual.json, không có thì của nguồn. */
+/** Tỉ lệ (rộng/cao) của khung konten (bỏ viền đen) trong visual.json, tidak ada thì của nguồn. */
 export function contentAspect(visual, src) {
   const b = visual?.contentBox; if (b && b[2] > 0 && b[3] > 0) return b[2] / b[3];
   return src?.width && src?.height ? src.width / src.height : 16 / 9;
 }
 
 /**
- * Bảng quyết định (xét từ trên xuống): phụ đề cháy hình + đúng khung → giữ nguyên; phụ đề + khác khung → cả hình;
- * đúng khung → không cắt khung; không/ít mặt → cả hình, không zoom; 1 người / đa máy quay → bám mặt;
+ * Bảng quyết định (xét từ trên xuống): subtitle cháy hình + benar khung → pertahankan; subtitle + khác khung → cả hình;
+ * benar khung → không cắt khung; không/ít mặt → cả hình, không zoom; 1 người / đa máy quay → bám mặt;
  * 2+ người cùng khung → bám mặt to nhất + cờ multi (giai đoạn 3: theo người nói).
  * sourceCaptions: 'yes' | 'no'. vw: visualWindow(...). Trả treat (why = mã lý do, UI tự dịch).
  */
@@ -60,17 +60,17 @@ export function decideTreat({ aspect, ratio = '9:16', sourceCaptions = 'no', vw 
   return { reframe: 'face', captions: 'on', graphics: 'on', zoom: 'on', cut: 'tidy', why: [L === 'multicam' ? 'multicam' : 'oneFace', 'noCaptions'] };
 }
 
-/** Giá trị dùng khi dựng = máy quyết + người dùng ghi đè (chỉ nhận giá trị hợp lệ). */
+/** Giá trị pakai khi dựng = máy quyết + pengguna tulis đè (chỉ nhận giá trị hợp lệ). */
 export function effectiveTreat(treat, override = {}) {
   const t = { ...treat };
   for (const k of TREAT_KEYS) if (TREAT_VALUES[k].includes(override?.[k])) t[k] = override[k];
-  // phụ đề tắt mà vẫn cắt ngập ngừng thì phụ đề cháy hình sẽ nhảy: người dùng tắt phụ đề → không tự đổi cut, chỉ ghi đè gì dùng nấy
+  // subtitle matikan mà vẫn cắt keraguan thì subtitle cháy hình sẽ nhảy: pengguna matikan subtitle → không tự đổi cut, chỉ tulis đè gì pakai nấy
   return t;
 }
 
 /**
- * Áp cách xử lý lên EDL của reel (sau compileEdl, cùng chỗ keepWhole). range: {start, end} giây trên file nguồn ngắn.
- * keep = chỉ cắt đúng vào/ra (+ chuẩn âm của bước tiếng), không cắt ngập ngừng bên trong, không móc/sfx.
+ * Áp cách xử lý lên EDL của reel (sau compileEdl, cùng chỗ keepWhole). range: {start, end} detik trên file nguồn pendek.
+ * keep = chỉ cắt benar vào/ra (+ chusembunyikan âm của langkah tiếng), không cắt keraguan di dalam, không móc/sfx.
  */
 export function applyTreat(edl, treat, ing, range) {
   if (!treat) return edl;
@@ -80,21 +80,21 @@ export function applyTreat(edl, treat, ing, range) {
   if (treat.graphics === 'off') e.graphics = [];
   if (treat.zoom === 'off') e.zooms = [];
   if (treat.cut === 'keep' && range) {
-    // range đã nằm ở giữa khoảng lặng (snapEdges/refineEdges): không đệm lần 2
+    // range đã nằm di tengah jeda hening (snapEdges/refineEdges): không đệm lần 2
     const a = Math.max(0, range.start); const b = Math.min(ing.source.duration, range.end);
     e.keep = [{ start: +a.toFixed(3), end: +b.toFixed(3) }]; e.removed = []; e.hook = null; e.sfx = [];
   } else if (range && Array.isArray(e.keep) && e.keep.length) {
-    // gọn (tidy): giữa đoạn vẫn cắt lặng/ậm ừ như edit thường, nhưng 2 MÉP NGOÀI lấy đúng mép đã đo trên tiếng thật
-    // (whisper của reel hay báo chữ đầu muộn ~0,4 s → mép "edge" của edit thường lẹm mất âm đầu, vd "Năm" của "5070")
+    // gọn (tidy): giữa đoạn vẫn cắt lặng/ậm ừ như edit thường, nhưng 2 MÉP NGOÀI lấy benar mép đã đo trên tiếng thật
+    // (whisper của reel hay báo teks đầu muộn ~0,4 s → mép "edge" của edit thường lẹm mất âm đầu, vd "Năm" của "5070")
     const dur = ing.source.duration;
     const keep = e.keep.map((k) => ({ ...k }));
     const a = Math.max(0, range.start); const b = Math.min(dur, range.end);
-    // chỉ khi mép edit thường nằm sát mép đã đo (≤ 0,6 s): xa hơn là LLM đã chủ ý bỏ mấy chữ đầu/cuối → giữ ý đó
+    // chỉ khi mép edit thường nằm sát mép đã đo (≤ 0,6 s): xa hơn là LLM đã chủ ý bỏ mấy teks đầu/cuối → giữ ý đó
     const NEAR = 0.6;
     if (a < keep[0].end && Math.abs(keep[0].start - a) <= NEAR) keep[0].start = +a.toFixed(3);
     const z = keep.length - 1;
     if (b > keep[z].start && Math.abs(keep[z].end - b) <= NEAR) keep[z].end = +b.toFixed(3);
-    // mốc chữ phụ đề lệch ra ngoài mép mới (whisper sớm/muộn vài trăm ms) → kẹp vào trong đoạn giữ
+    // mốc teks subtitle lệch ra ngoài mép baru (whisper sớm/muộn vài trăm ms) → batasi vào trong đoạn giữ
     if (Array.isArray(e.captions?.words) && e.captions.words.length) {
       const k0 = keep[0].start; const k1 = keep[z].end;
       e.captions = { ...e.captions, words: e.captions.words.map((w) => {
@@ -113,7 +113,7 @@ export function applyTreat(edl, treat, ing, range) {
 }
 
 // ---- mép theo tiếng thật (không theo mốc whisper) ----
-/** Mức tiếng (dB so với full scale) mỗi khung `frame` giây từ PCM s16le mono. */
+/** Mức tiếng (dB so với full scale) mỗi khung `frame` detik từ PCM s16le mono. */
 export function frameLevels(buf, rate = 16000, frame = 0.02) {
   const n = Math.floor(buf.length / 2); const w = Math.max(1, Math.round(rate * frame));
   const out = new Float32Array(Math.floor(n / w));
@@ -126,11 +126,11 @@ export function frameLevels(buf, rate = 16000, frame = 0.02) {
 }
 const pct = (arr, q) => { const a = Array.from(arr).sort((x, y) => x - y); return a.length ? a[Math.min(a.length - 1, Math.floor(q * a.length))] : -90; };
 /**
- * Chỉnh mép reel vào khoảng lặng THẬT ngoài chữ đầu/chữ cuối. whisper hay báo chữ bắt đầu muộn (âm đầu "n", "m" nhẹ)
- * nên giữa khoảng hở theo mốc chữ có khi vẫn nằm trong chữ. Mép vào: từ mốc chữ đầu (ws) lùi tới khung lặng đầu tiên
- * rồi lấy giữa đoạn lặng đó (tối đa 0,4 s trước tiếng); mép ra: từ mốc hết chữ cuối (we) tiến tới khung lặng đầu tiên,
- * lấy giữa đoạn lặng (tối đa 0,4 s sau tiếng). Không tìm thấy lặng trong [lo, hi] (mốc chữ liền kề) → giữ start/end cũ.
- * levels: dB/khung; mọi mốc tính bằng giây trên cùng trục với levels. Trả {start, end, inQuiet, outQuiet}.
+ * Chỉnh mép reel vào jeda hening THẬT ngoài teks đầu/teks cuối. whisper hay báo teks mulai muộn (âm đầu "n", "m" ringan)
+ * nên giữa khoảng hở theo mốc teks có khi vẫn nằm trong teks. Mép vào: từ mốc teks đầu (ws) lùi tới khung lặng đầu tiên
+ * rồi lấy giữa đoạn lặng đó (maksimal 0,4 s trước tiếng); mép ra: từ mốc hết teks cuối (we) tiến tới khung lặng đầu tiên,
+ * lấy giữa đoạn lặng (maksimal 0,4 s sau tiếng). Tidak ditemukan lặng trong [lo, hi] (mốc teks liền kề) → giữ start/end lama.
+ * levels: dB/khung; mọi mốc tính bằng detik trên cùng trục với levels. Trả {start, end, inQuiet, outQuiet}.
  */
 export function refineEdges(levels, frame, { start, end, ws, we, lo = 0, hi = Infinity }) {
   if (!levels?.length) return { start, end, inQuiet: false, outQuiet: false, inDip: false, outDip: false };
@@ -139,7 +139,7 @@ export function refineEdges(levels, frame, { start, end, ws, we, lo = 0, hi = In
   const N = levels.length; const fi = (t) => Math.max(0, Math.min(N - 1, Math.floor(t / frame)));
   const isQ = (f) => levels[f] <= quiet;
   let s = start; let e = end; let inQuiet = false; let outQuiet = false;
-  // vào: lùi từ ws tìm khung lặng cuối (q1), rồi lùi tiếp tới hết đoạn lặng (q0)
+  // vào: lùi từ ws cari khung lặng cuối (q1), rồi lùi tiếp tới hết đoạn lặng (q0)
   const loF = fi(Math.max(0, lo)); let f = fi(ws);
   while (f >= loF && !isQ(f)) f--;
   if (f >= loF) {
@@ -147,7 +147,7 @@ export function refineEdges(levels, frame, { start, end, ws, we, lo = 0, hi = In
     const q0 = Math.max(lo, (f + 1) * frame);
     s = +Math.max(q0 + (q1 - q0) / 2, q1 - 0.4, 0).toFixed(3); inQuiet = true;
   }
-  // ra: tiến từ we tìm khung lặng đầu (q0), rồi tiến tới hết đoạn lặng (q1)
+  // ra: tiến từ we cari khung lặng đầu (q0), rồi tiến tới hết đoạn lặng (q1)
   const hiF = fi(Math.min(hi, N * frame)); f = fi(we);
   while (f <= hiF && !isQ(f)) f++;
   if (f <= hiF) {
@@ -155,8 +155,8 @@ export function refineEdges(levels, frame, { start, end, ws, we, lo = 0, hi = In
     const q1 = Math.min(hi, f * frame);
     e = +Math.min(q0 + (q1 - q0) / 2, q0 + 0.4).toFixed(3); outQuiet = true;
   }
-  // không có lặng (nói liền, câu bị tách giữa chừng): cắt ở chỗ TRŨNG nhất quanh mốc chữ, nếu trũng rõ (≥ 8 dB dưới giữa cửa sổ)
-  // — whisper lệch ~0,2–0,4 s nên mốc chữ có thể rơi vào đuôi chữ trước ("các" của "cũng như các | bên…")
+  // tidak ada lặng (nói liền, câu bị tách giữa chừng): cắt ở chỗ TRŨNG nhất quanh mốc teks, nếu trũng rõ (≥ 8 dB dưới giữa cửa sổ)
+  // — whisper lệch ~0,2–0,4 s nên mốc teks dapat rơi vào đuôi teks trước ("các" của "lamang như các | bên…")
   const dip = (a, b) => {
     const fa = fi(Math.max(0, a)); const fb = fi(b); if (fb - fa < 3) return null;
     const win = Array.from(levels.slice(fa, fb + 1)); const med = pct(win, 0.5);
@@ -174,10 +174,10 @@ const normW = (w) => String(w || '').toLowerCase().normalize('NFC').replace(/[^\
 const commonPrefix = (a, b) => { let i = 0; while (i < a.length && i < b.length && a[i] === b[i]) i++; return i; };
 
 /**
- * Reel tự chép lời lại trên file nguồn ngắn: mốc chữ lệch với lời chép của clip dài, và có khi tách/gộp chữ khác
- * ("5070" ↔ "50 70"). Tìm chữ đầu/cuối của đoạn trong lời mới theo NỘI DUNG (vài chữ đầu/cuối của clip dài, so theo
- * chuỗi đã bỏ dấu cách), trong cửa sổ ±2 s quanh mép. Trả {from, to} (chỉ số trong words) hoặc null (không khớp).
- * words: [{w, s, e}] của reel; range: {start, end, head?: [chữ], tail?: [chữ]}.
+ * Reel tự chép lời lại trên file nguồn pendek: mốc teks lệch với lời chép của clip panjang, và có khi tách/gộp teks khác
+ * ("5070" ↔ "50 70"). Tìm teks đầu/cuối của đoạn trong lời baru theo NỘI DUNG (vài teks đầu/cuối của clip panjang, so theo
+ * chuỗi đã bỏ spasi), trong cửa sổ ±2 s quanh mép. Trả {from, to} (chỉ số trong words) hoặc null (không khớp).
+ * words: [{w, s, e}] của reel; range: {start, end, head?: [teks], tail?: [teks]}.
  */
 export function alignRange(words, range, { win = 2 } = {}) {
   if (!range || !words?.length) return null;
@@ -204,7 +204,7 @@ export function alignRange(words, range, { win = 2 } = {}) {
     }
     if (best < Math.min(4, tail.length)) to = null;
   }
-  // không khớp nội dung: chữ có tâm trong đoạn (cách cũ)
+  // không khớp konten: teks có tâm trong đoạn (cách lama)
   if (from === null) { from = words.findIndex((w) => (w.s + w.e) / 2 >= range.start); if (from < 0) return null; }
   if (to === null) { to = -1; for (let i = words.length - 1; i >= 0; i--) if ((words[i].s + words[i].e) / 2 <= range.end) { to = i; break; } if (to < 0) return null; }
   return from <= to ? { from, to } : null;

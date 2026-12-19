@@ -1,16 +1,16 @@
-# Đoạn README đề xuất (chưa dán vào README.md / README.vi.md)
+# Usulan potongan README (belum ditempel ke README.md / README.vi.md)
 
-Dán SAU KHI `lumreels-mcp` đã lên npm và Registry (badge npm báo "not found" nếu dán sớm).
-Nút Cursor / VS Code: bấm thử 1 lần sau khi dán, định dạng deeplink của hai bên có thể đổi.
+Tempel SETELAH `lumreels-mcp` tayang di npm dan Registry (badge npm akan menampilkan "not found" jika ditempel lebih awal).
+Tombol Cursor / VS Code: uji klik 1 kali setelah ditempel, format deeplink kedua pihak dapat berubah.
 
-## 1. Badge (thêm vào hàng badge đầu README, cạnh "MCP ready")
+## 1. Badge (tambahkan ke baris badge di awal README, di samping "MCP ready")
 
 ```html
 <a href="https://www.npmjs.com/package/lumreels-mcp"><img alt="npm lumreels-mcp" src="https://img.shields.io/npm/v/lumreels-mcp?style=for-the-badge&label=npm%20lumreels-mcp&color=111"></a>
 <a href="https://registry.modelcontextprotocol.io/v0.1/servers?search=io.github.lumtekvn/lumreels"><img alt="MCP Registry" src="https://img.shields.io/badge/MCP%20Registry-io.github.lumtekvn%2Flumreels-111?style=for-the-badge"></a>
 ```
 
-## 2. Thay khối đầu của mục "Try it with your agent" (README.md, tiếng Anh)
+## 2. Ganti blok awal bagian "Try it with your agent" (README.md, bahasa Inggris)
 
 ````markdown
 ## Try it with your agent
@@ -46,19 +46,19 @@ Check which install it uses: `npx -y lumreels-mcp --where`. Not installed yet? T
 The old way still works: `node /path/to/lumreels/mcp/server.mjs`.
 ````
 
-## 3. Bản tiếng Việt (README.vi.md, mục tương ứng)
+## 3. Versi Bahasa Indonesia (README.vi.md, bagian terkait)
 
 ````markdown
-Cài LumReels trước (xem phần Cài đặt), rồi thêm MCP server. Gói `lumreels-mcp` tự tìm bản cài
-(`%LOCALAPPDATA%\LumReels\app`, `~/.lumreels/app`, hoặc thư mục trong biến `LUMREELS_DIR`):
+Instal LumReels terlebih dahulu (lihat bagian Instalasi), lalu tambahkan MCP server. Paket `lumreels-mcp` otomatis mencari instalasi Anda
+(`%LOCALAPPDATA%\LumReels\app`, `~/.lumreels/app`, atau folder di variabel `LUMREELS_DIR`):
 
 ```bash
 claude mcp add --scope user lumreels -- npx -y lumreels-mcp
 codex mcp add lumreels -- npx -y lumreels-mcp
 ```
 
-Claude Desktop: tải file `lumreels-mcp-<version>.mcpb` ở [bản phát hành mới nhất](https://github.com/lumtekvn/lumreels/releases/latest) rồi kéo vào Settings → Extensions.
+Claude Desktop: unduh file `lumreels-mcp-<version>.mcpb` di [rilis terbaru](https://github.com/lumtekvn/lumreels/releases/latest) lalu seret ke Settings → Extensions.
 
-Xem nó đang dùng bản cài nào: `npx -y lumreels-mcp --where`. Chưa cài LumReels thì server vẫn chạy, gọi tool nào cũng trả lời cách cài.
-Cách cũ vẫn dùng được: `node <thư mục LumReels>/mcp/server.mjs`.
+Cek instalasi mana yang dipakai: `npx -y lumreels-mcp --where`. Jika LumReels belum terpasang, server tetap berjalan dan setiap tool akan menjawab langkah instalasi.
+Cara lama tetap berlaku: `node <folder LumReels>/mcp/server.mjs`.
 ````

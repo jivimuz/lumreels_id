@@ -1,5 +1,5 @@
-// Trạng thái chỉnh của 1 bản edit trong Studio: bản gốc (từ GET /manual) + bản đang sửa + Undo/Redo.
-// Mọi thay đổi giữ ở máy (localStorage theo id + tên bản ra mới nhất) tới khi "Xuất bản mới" gửi 1 bản vá
+// Status chỉnh của 1 bản edit trong Studio: versi asli (từ GET /manual) + bản đang ubah + Undo/Redo.
+// Mọi thay đổi giữ ở máy (localStorage theo id + tên bản ra terbaru) tới khi "Xuất versi baru" kirim 1 bản vá
 // (POST /api/edits/:id/manual, schema edit/manual.mjs).
 import { store, r2, tokens, untokens, plain } from './util.js';
 
@@ -8,7 +8,7 @@ const MAX_HIST = 200;
 let uid = 0;
 const nid = (p) => `${p}${++uid}`;
 
-/** View server → doc (đơn vị: giây bản ra). */
+/** View server → doc (đơn vị: detik bản ra). */
 function toDoc(v) {
   return {
     lines: v.captions.lines.map((l) => ({ u: nid('l'), start: l.start, end: l.end, text: l.text, ...(Array.isArray(l.wo) ? { wo: l.wo, wt: l.text, w0: l.start, w1: l.end } : {}) })),
@@ -19,7 +19,7 @@ function toDoc(v) {
     voice: { gainDb: v.voice.gainDb }, sfx: { on: !!v.sfx.on },
     zooms: v.zooms.map((z) => ({ u: nid('z'), n: z.n, at: z.at, dur: z.dur, scale: z.scale, kind: z.kind })),
     gfx: v.graphics.map((g) => ({ u: 'g:' + g.id, id: g.id, type: g.type, at: g.at, until: g.until, data: JSON.parse(JSON.stringify(g.data || {})), box: g.box, estimate: !!g.estimate })),
-    // b-roll: cảnh phủ toàn khung (giây bản ra); file = tên trong kho (mine) hoặc edits/<id>/broll/ (pexels/pixabay)
+    // b-roll: cảnh phủ toàn khung (detik bản ra); file = tên trong kho (mine) hoặc edits/<id>/broll/ (pexels/pixabay)
     broll: (v.broll || []).map((b) => ({ u: nid('b'), start: b.start, end: b.end, source: b.source, file: b.file, word: b.word || '', credit: b.credit || null, url: b.url || null, thumb: b.thumb || null, kind: b.kind || 'video' })),
   };
 }
@@ -32,7 +32,7 @@ export class Store {
   on(f) { this.subs.add(f); return () => this.subs.delete(f); }
   emit(what) { for (const f of this.subs) f(what); }
 
-  /** Nạp view; khôi phục bản nháp cục bộ nếu cùng bản ra mới nhất. */
+  /** Nạp view; khôi phục bản nháp cục bộ nếu cùng bản ra terbaru. */
   load(id, view) {
     this.id = id; this.view = view;
     this.outKey = `${view.latest}|${view.versions?.[view.latest]?.out || ''}`;
@@ -43,11 +43,11 @@ export class Store {
       const saved = store.get(KEY(id));
       if (saved && saved.outKey === this.outKey && saved.doc) {
         try {
-          // giữ uid gốc của dòng/zoom bản gốc (để so) — doc lưu đủ trường
+          // giữ uid gốc của dòng/zoom versi asli (để so) — doc simpan đủ trường
           this.orig = saved.orig || this.orig; this.doc = saved.doc; this.undo = saved.undo || []; this.redo = saved.redo || [];
           for (const l of this.doc.lines) l.u = l.u || nid('l');
-          if (!this.doc.broll) { this.doc.broll = JSON.parse(snap(toDoc(view).broll)); this.orig.broll = this.orig.broll || JSON.parse(snap(this.doc.broll)); } // bản nháp cũ (trước b-roll)
-        } catch { /* hỏng: dùng bản server */ }
+          if (!this.doc.broll) { this.doc.broll = JSON.parse(snap(toDoc(view).broll)); this.orig.broll = this.orig.broll || JSON.parse(snap(this.doc.broll)); } // bản nháp lama (trước b-roll)
+        } catch { /* hỏng: pakai bản server */ }
       } else if (saved) store.del(KEY(id));
     }
     this.emit('load');
@@ -59,7 +59,7 @@ export class Store {
   }
   clearDraft() { if (this.id) store.del(KEY(this.id)); }
 
-  /** Thay đổi 1 bước (undo được). fn(doc) sửa tại chỗ. */
+  /** Thay đổi 1 langkah (undo được). fn(doc) ubah tại chỗ. */
   commit(fn, what = 'doc') {
     if (this.view?.readOnly) return false;
     this.typing = null;
@@ -71,7 +71,7 @@ export class Store {
     this.persist(); this.emit(what);
     return true;
   }
-  /** Gõ / kéo thanh trượt liên tục cùng 1 ô: gộp thành 1 bước Undo nếu cách nhau < 1,5 s. */
+  /** Gõ / kéo thanh trượt terus-menerus cùng 1 ô: gộp thành 1 langkah Undo nếu cách nhau < 1,5 s. */
   commitTyping(key, fn) {
     const now = Date.now();
     if (this.typing?.key === key && now - this.typing.at < 1500 && this.undo.length) {
@@ -84,7 +84,7 @@ export class Store {
     this.typing = ok ? { key, at: now } : null;
     return ok;
   }
-  /** Kéo trên timeline: chụp trước khi kéo, tới lúc thả mới thành 1 bước. */
+  /** Kéo trên timeline: chụp sebelum kéo, tới lúc thả baru thành 1 langkah. */
   begin() { this.pending = snap(this.doc); }
   end() {
     if (this.pending == null) return false;
@@ -99,8 +99,8 @@ export class Store {
   reset() { if (this.view?.readOnly) return; this.undo.push(snap(this.doc)); this.doc = JSON.parse(snap(this.orig)); this.redo = []; this.persist(); this.emit('doc'); }
   get changes() { return Object.keys(this.patch()).length ? this.undo.length || 1 : 0; }
 
-  // ---- phụ đề ----
-  /** Chỗ cắt (giây bản ra hiện tại) chứa tt, hoặc null. */
+  // ---- subtitle ----
+  /** Chỗ cắt (detik bản ra saat ini) chứa tt, hoặc null. */
   cutAt(tt) { return (this.doc?.cuts || []).find(([a, b]) => tt >= a - 1e-3 && tt < b) || null; }
   /** Cắt bỏ [a, b] trên track video (gộp với chỗ cắt chồng/kề). */
   addCut(a, b) {
@@ -113,7 +113,7 @@ export class Store {
     });
   }
   lineAt(tt) { return this.doc.lines.findIndex((l) => tt >= l.start - 1e-3 && tt < l.end); }
-  /** Tách dòng k tại giây tt (chữ chia theo tỉ lệ thời gian). Trả false nếu không tách được. */
+  /** Tách dòng k tại detik tt (teks chia theo rasio thời gian). Trả false nếu không tách được. */
   splitLine(k, tt) {
     const l = this.doc.lines[k]; if (!l) return false;
     const ws = tokens(l.text); if (ws.length < 2) return false;
@@ -129,7 +129,7 @@ export class Store {
     return this.commit((d) => { d.lines.splice(k, 2, { u: a.u, start: a.start, end: b.end, text: `${a.text} ${b.text}`.trim() }); });
   }
 
-  // ---- bản vá (chỉ phần khác bản gốc) ----
+  // ---- bản vá (chỉ phần khác versi asli) ----
   patch() {
     const o = this.orig; const c = this.doc; if (!o || !c) return {};
     const p = {};
@@ -146,7 +146,7 @@ export class Store {
     if (Object.keys(mu).length) p.music = mu;
     if (c.voice.gainDb !== o.voice.gainDb) p.voice = { gainDb: c.voice.gainDb };
     if (c.sfx.on !== o.sfx.on) p.sfx = { on: c.sfx.on };
-    // zoom: n = số thứ tự trong bản gốc; zoom mới không có n
+    // zoom: n = số urutan trong versi asli; zoom baru tidak ada n
     const zr = o.zooms.filter((z) => !c.zooms.some((x) => x.n === z.n)).map((z) => z.n);
     const zs = []; const za = [];
     for (const z of c.zooms) {
@@ -176,7 +176,7 @@ export class Store {
     if (brKey(o.broll) !== brKey(c.broll)) p.broll = { set: (c.broll || []).map((b) => ({ start: r2(b.start), end: r2(b.end), source: b.source, file: b.file, word: (b.word || '').slice(0, 80) })) };
     return p;
   }
-  /** Lỗi chặn xuất bản (dòng rỗng/ngắn/đè). Map uid → lý do. */
+  /** Galat blokir publikasikan (dòng rỗng/pendek/đè). Map uid → lý do. */
   lineErrors() {
     const bad = new Map(); const L = this.doc?.lines || []; const dur = this.view?.duration || 0;
     L.forEach((l, k) => {

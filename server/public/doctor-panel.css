@@ -1,4 +1,4 @@
-/* Kiểm tra máy + thẻ "Làm video đầu tiên" (doctor-panel.js). Dùng token của style.css, khung hộp của packs-panel.css (.pk-dlg). */
+/* Pemeriksaan mesin + thẻ "Làm video đầu tiên" (doctor-panel.js). Dùng token của style.css, khung hộp của packs-panel.css (.pk-dlg). */
 .dr-open { align-self: center; min-height: 44px; margin: 0 0 0 auto; }
 .dr-open + .packs-open { margin-left: 0; }
 .dr-dot { width: 10px; height: 10px; border-radius: 50%; background: var(--ink-3); flex: none; }

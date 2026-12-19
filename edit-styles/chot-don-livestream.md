@@ -3,7 +3,7 @@
   "id": "chot-don-livestream",
   "name": "Cắt livestream bán hàng",
   "nameEn": "Livestream sales cut",
-  "summary": "Clip bán hàng: giá, giảm giá, kêu gọi đặt",
+  "summary": "Clip bán hàng: giá, giảm giá, kêu panggil atur",
   "summaryEn": "Sales clip: price, discount, call to order",
   "fit": "Clip cắt từ livestream bán hàng",
   "fitEn": "Clips from live-selling streams",
@@ -26,39 +26,39 @@
 ---
 # Cắt livestream bán hàng
 
-Cho clip cắt từ livestream bán hàng: giới thiệu món, nói giá, ưu đãi, kêu gọi đặt. Short 30–45 giây, người xem phải nhớ được tên món, giá, và cách đặt. Hook là câu nói giá hoặc ưu đãi gây chú ý, body là món có gì đặc biệt, end là lời kêu gọi đặt hàng.
+Cho clip cắt từ livestream bán hàng: giới thiệu món, nói giá, ưu đãi, kêu panggil atur. Short 30–45 detik, penonton phải nhớ được tên món, giá, và cách atur. Hook là câu nói giá hoặc ưu đãi gây chú ý, body là món có gì đặc biệt, end là lời kêu panggil atur hàng.
 
 ## Cắt
-- Livestream dài: chỉ giữ phần nói về MỘT sản phẩm. Bỏ phần đọc tên người xem, chào người mới vào, trả lời câu hỏi không liên quan, phần nói về sản phẩm khác.
-- Bỏ câu nói lại, từ đệm, câu "đợi chị xíu", "mạng lag".
-- Giữ nguyên câu giá, giá cũ/giá mới, quà tặng, số lượng còn, cách đặt.
-- Không bao giờ bỏ điều kiện ưu đãi ("chỉ hôm nay", "từ 2 hộp") vì bỏ là thành quảng cáo sai.
+- Livestream panjang: chỉ giữ phần nói về MỘT produk. Bỏ phần baca tên penonton, chào người baru vào, menjawab pertanyaan không liên quan, phần nói về produk khác.
+- Bỏ câu pengulangan, từ đệm, câu "đợi chị xíu", "mạng lag".
+- Giữ nguyên câu giá, giá lama/giá baru, quà tặng, jumlah còn, cách atur.
+- Không bao giờ bỏ điều kiện ưu đãi ("chỉ hôm nay", "từ 2 hộp") vì bỏ là thành quảng cáo salah.
 
-## Phụ đề
-- 2–3 chữ một lần, chữ tròn mập (Baloo 2, 800, 96 px), hơi dưới giữa khung, nảy khi vào.
-- Giá và số tự tô hổ phách #FFB020. Nhấn thêm tên món, "tặng", "freeship", "còn". Khoảng 1 chữ mỗi 5 giây.
+## Subtitle
+- 2–3 teks sekali, teks tròn mập (Baloo 2, 800, 96 px), hơi dưới giữa khung, nảy khi vào.
+- Giá và số tự tô hổ phách #FFB020. Nhấn tambah tên món, "tặng", "freeship", "còn". Khoảng 1 teks mỗi 5 detik.
 
 ## Zoom
-- Punch 1,18× ở chữ giá, chữ "tặng", lúc người bán giơ sản phẩm. 10–18 lần mỗi phút, cách nhau ≥ 2,5 giây.
+- Punch 1,18× ở teks giá, teks "tặng", lúc người bán giơ produk. 10–18 lần mỗi menit, cách nhau ≥ 2,5 detik.
 
 ## Đồ hoạ
-- Giá: `price_tag` ở chính chữ giá, `label` = tên món ≤ 24 ký tự. Người bán nói cả giá gốc thì điền `old` (giá gốc gạch ngang).
-- Giảm %, số lượng còn, số suất quà: `counter` nếu người bán nói thẳng con số.
+- Giá: `price_tag` ở chính teks giá, `label` = tên món ≤ 24 karakter. Người bán nói cả giá gốc thì điền `old` (giá gốc gạch ngang).
+- Giảm %, jumlah còn, số suất quà: `counter` nếu người bán nói thẳng con số.
 - Quà/ưu đãi liệt kê ("tặng kèm…, freeship…, bảo hành…"): `checklist` `ok: true`.
-- Cuối clip 1 `sticker` kêu gọi ở câu kêu gọi đặt hàng:
-  - mặc định "BÌNH LUẬN ĐỂ ĐẶT" (16 ký tự),
+- Cuối clip 1 `sticker` kêu panggil ở câu kêu panggil atur hàng:
+  - default "BÌNH LUẬN ĐỂ ĐẶT" (16 karakter),
   - người bán nói kênh khác thì theo lời: "INBOX ĐỂ ĐẶT", "BẤM GIỎ HÀNG".
-  - Không có câu kêu gọi thì đặt trên câu cuối được giữ.
-- Giá ghi đúng lời: "199 nghìn" → value 199, suffix "nghìn"; "1 triệu 2" → 1,2 triệu. Không tự tính % giảm.
+  - Tidak ada câu kêu panggil thì atur trên câu cuối được giữ.
+- Giá tulis benar lời: "199 nghìn" → value 199, suffix "nghìn"; "1 triệu 2" → 1,2 triệu. Không tự tính % giảm.
 
 ## Tiếng động
 - Code tự gắn "pop" vào mỗi zoom, "stamp" khi tem giá/sticker dập, "coin" khi số đếm.
-- Mày thêm "ding" ở chữ "tặng" hoặc "freeship" (tối đa 2 cái).
+- Mày tambah "ding" ở teks "tặng" hoặc "freeship" (maksimal 2 cái).
 
 ## Nhạc
-- "upbeat" −20 dB, to hơn các kiểu khác cho không khí chợ phiên, tự hạ khi nói.
+- "upbeat" −20 dB, to hơn các kiểu khác cho không khí chợ sesi, tự hạ khi nói.
 
-## Tự kiểm
+## Tự periksa
 - Có ít nhất 1 price_tag, số khớp lời.
 - Điều kiện ưu đãi còn nguyên trong phần giữ.
-- Sticker kêu gọi nằm trong 4 giây cuối.
+- Sticker kêu panggil nằm trong 4 detik cuối.

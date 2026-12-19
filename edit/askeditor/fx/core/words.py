@@ -34,11 +34,11 @@ CACHE_VERSION = 1
 # clean-cut find them.
 PROMPT = "Um, so, uh, I- I think, like... okay."
 # [LumReels] The language and the speech model come from the environment, so the same code serves
-# English (the pack's default: small.en on the CPU) and Vietnamese (large-v3, on the GPU when there
+# English (the pack's default: small.en on the CPU) and Bahasa Indonesia (large-v3, on the GPU when there
 # is one). FX_LANG: "en" | "vi" | another Whisper code. FX_WHISPER: a faster-whisper model name or
 # path ("large-v3"); unset keeps the pack's own pinned model. FX_DEVICE: "cuda" | "cpu" | "auto".
 LANG = os.environ.get("FX_LANG", "en").strip().lower() or "en"
-# No nudging prompt outside English: on Vietnamese a prompt made large-v3-turbo invent a whole
+# No nudging prompt outside English: on Bahasa Indonesia a prompt made large-v3-turbo invent a whole
 # "subscribe to the channel" sentence over real speech (LumReels spike, 28 November 2026).
 PROMPTS = {"en": PROMPT}
 # Sentences Whisper says over sound it cannot make out, per language (lower case, no punctuation).
@@ -51,11 +51,11 @@ INVENTED = {
 _APOSTROPHES = str.maketrans({"’": "'", "‘": "'", "“": '"', "”": '"'})
 _PUNCT_EDGES = re.compile(r"^[^\w']+|[^\w']+$")
 FILLERS = {"um", "umm", "uh", "uhh", "erm", "er", "ah", "hmm", "mm", "mhm", "eh",
-           "ờ", "ờm", "ừm", "ơ", "hừm", "ừa"}  # [LumReels] Vietnamese fillers
+           "ờ", "ờm", "ừm", "ơ", "hừm", "ừa"}  # [LumReels] Bahasa Indonesia fillers
 # The sounds that hold a place while the speaker thinks: never shown as a caption, and cut by
 # clean-cut unless asked to keep them. ("ah" and "eh" can be real interjections, so they stay.)
 HESITATIONS = {"um", "umm", "uhm", "uh", "uhh", "erm", "er", "hmm", "hm", "mm", "mhm",
-               "ờ", "ờm", "ừm", "ơ", "hừm"}  # [LumReels] Vietnamese ("à", "ừ" can be words, so they stay)
+               "ờ", "ờm", "ừm", "ơ", "hừm"}  # [LumReels] Bahasa Indonesia ("à", "ừ" can be words, so they stay)
 
 
 @dataclass(frozen=True)
@@ -350,7 +350,7 @@ MOST_PER_SECOND = 5.0  # 3. more words than this per second of the stretch is a 
 NEARBY = 8.0  # 4. a word added is one said within this many seconds (clean-cut's retake window)
 # 3. What the transcriber says to sound it cannot make out.
 _HALLUCINATIONS = {"thank you", "thanks for watching", "you", "bye", "thank you for watching", "so",
-                   "cảm ơn các bạn", "cảm ơn các bạn đã theo dõi", "hẹn gặp lại"}  # [LumReels] + Vietnamese
+                   "cảm ơn các bạn", "cảm ơn các bạn đã theo dõi", "hẹn gặp lại"}  # [LumReels] + Bahasa Indonesia
 
 
 def plausible_length(word: Word) -> float:

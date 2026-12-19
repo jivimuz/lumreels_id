@@ -1,8 +1,8 @@
-// Phụ đề bản chính: một cảnh HyperFrames nền trong suốt (chỉ có chữ), render ra WebM VP9 có alpha,
+// Subtitle bản chính: một cảnh HyperFrames nền trong suốt (chỉ có teks), render ra WebM VP9 có alpha,
 // rồi ffmpeg chồng lên video nền. Font tiếng Việt lấy từ engine/fonts (fonts.css của LumReels).
-// Mốc chữ đổi từ giây nguồn sang giây bản ra theo keep[] của EDL — cùng luật chia thẻ với phụ đề nháp (lumedit.py).
-// Có câu móc (edl.hook) thì bản ra = [móc] + keep: timelineOf(edl) dời mọi mốc; móc lặp lại (repeat) thì chữ của
-// câu móc hiện 2 lần (đầu clip và chỗ cũ). Mọi kiểu hiện chữ là hàm của t − c.start (render(t) thuần, gsap seek).
+// Mốc teks đổi từ detik nguồn sang detik bản ra theo keep[] của EDL — cùng luật chia thẻ với subtitle nháp (lumedit.py).
+// Có câu móc (edl.hook) thì bản ra = [móc] + keep: timelineOf(edl) dời mọi mốc; móc lặp lại (repeat) thì teks của
+// câu móc tampilkan 2 lần (đầu clip và chỗ lama). Mọi kiểu tampilkan teks là hàm của t − c.start (render(t) thuần, gsap seek).
 import fs from 'node:fs';
 import path from 'node:path';
 import { syncLib, runHF } from '../engine/lib.mjs';
@@ -11,7 +11,7 @@ import { graphicsScene, GFX_RUNTIME } from './graphics.mjs';
 
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 
-/** Chia chữ thành nhóm (cùng luật với caption_cards trong edit/py/lumedit.py). */
+/** Chia teks thành nhóm (cùng luật với caption_cards trong edit/py/lumedit.py). */
 function groupWords(words, maxWords) {
   const groups = []; let cur = [];
   words.forEach((w, n) => {
@@ -27,18 +27,18 @@ function groupWords(words, maxWords) {
 /** Cùng luật với caption_cards trong edit/py/lumedit.py. */
 export function captionCards(edl) {
   const cap = edl.captions; const tl = timelineOf(edl); const H = edl.hook;
-  // phụ đề chỉnh tay (giây bản ra, edit/manual.mjs): dùng nguyên dòng người dùng đặt, chỉ kiểm không đè nhau
+  // subtitle chỉnh tay (detik bản ra, edit/manual.mjs): pakai nguyên dòng pengguna atur, chỉ periksa không đè nhau
   if (cap.lines) {
     const cards = cap.lines.map((l) => ({ start: l.start, end: l.end, words: l.words.map((w) => ({ w: w.w, i: -1, o: w.o, hl: w.hi })), wordOut: l.words.map((w) => Math.max(l.start, w.o)) }));
     const bad = cardOverlaps(cards);
-    if (bad.length) throw new Error('phụ đề chỉnh tay chồng nhau: ' + bad.join('; '));
+    if (bad.length) throw new Error('subtitle chỉnh tay chồng nhau: ' + bad.join('; '));
     return cards;
   }
-  // mỗi chữ mang giây bản ra (o) của chính nó: chữ câu móc lặp lại có 2 chỗ trên bản ra
+  // mỗi teks mang detik bản ra (o) của chính nó: teks câu móc lặp lại có 2 chỗ trên bản ra
   const mk = (ws, map) => groupWords(ws, cap.maxWords).map((g) => ({ words: g.map((w) => ({ ...w, o: map(w.start) })), start: map(g[0].start), end: map(g[g.length - 1].end) }));
   const cards = mk(cap.words, (t) => toOutputNearest(tl, t)).sort((a, b) => a.start - b.start);
   if (!H) return finishCards(cards, tl);
-  // có câu móc: thẻ của câu móc (0 … hookDur) và thẻ phần sau làm riêng, để thẻ móc không kéo dài qua chỗ nối
+  // có câu móc: thẻ của câu móc (0 … hookDur) và thẻ phần sau làm riêng, để thẻ móc không kéo panjang qua chỗ hubungkan
   const hd = H.end - H.start;
   const inH = H.repeat ? cap.words.filter((w) => (w.start + w.end) / 2 >= H.start && (w.start + w.end) / 2 <= H.end) : [];
   const head = H.repeat ? mk(inH, (t) => Math.min(hd, Math.max(0, t - H.start))) : cards.filter((c) => c.start < hd - 1e-6);
@@ -49,14 +49,14 @@ export function captionCards(edl) {
   return a.concat(rest.length ? finishCards(rest, tl) : []);
 }
 
-export const MIN_CARD = 0.25;   // một nhóm chữ hiện ít nhất chừng này (nếu chưa tới nhóm sau)
-export const MERGE_BELOW = 0.1; // nhóm bị ép ngắn hơn chừng này (chữ nói rất nhanh) thì gộp vào nhóm sau
+export const MIN_CARD = 0.25;   // một nhóm teks tampilkan ít nhất chừng này (nếu chưa tới nhóm sau)
+export const MERGE_BELOW = 0.1; // nhóm bị ép pendek hơn chừng này (teks nói rất cepat) thì gộp vào nhóm sau
 
 /**
- * Luật thời gian của nhóm phụ đề (giống caption_cards trong lumedit.py):
- * nối khe < 0,4 s; kéo dài tối thiểu MIN_CARD; KHÔNG BAO GIỜ chồng lên nhóm sau (cắt end về start của nhóm sau);
- * nhóm còn < MERGE_BELOW thì gộp chữ vào nhóm sau. Lỗi cũ: kéo dài tối thiểu 0,25 s chạy SAU bước nối khe nên
- * "TRÀ" (0,22 s) đè lên "SỮA" — 2 nhóm cùng hiện ở cùng chỗ.
+ * Luật thời gian của nhóm subtitle (giống caption_cards trong lumedit.py):
+ * hubungkan khe < 0,4 s; kéo panjang minimal MIN_CARD; KHÔNG BAO GIỜ chồng lên nhóm sau (cắt end về start của nhóm sau);
+ * nhóm còn < MERGE_BELOW thì gộp teks vào nhóm sau. Galat lama: kéo panjang minimal 0,25 s jalankan SAU langkah hubungkan khe nên
+ * "TRÀ" (0,22 s) đè lên "SỮA" — 2 nhóm cùng tampilkan ở cùng chỗ.
  */
 export function finishCards(cards, keep) {
   for (let k = 0; k + 1 < cards.length; k++) {
@@ -73,23 +73,23 @@ export function finishCards(cards, keep) {
   }
   for (const c of out) c.wordOut = c.words.map((w) => Math.max(c.start, w.o ?? toOutputNearest(keep, w.start)));
   const bad = cardOverlaps(out);
-  if (bad.length) throw new Error('phụ đề chồng nhau: ' + bad.join('; '));
+  if (bad.length) throw new Error('subtitle chồng nhau: ' + bad.join('; '));
   return out;
 }
 
-/** Luật kiểm: không bao giờ 2 nhóm phụ đề hiện cùng lúc (mọi nhóm cùng 1 vị trí). Trả danh sách lỗi. */
+/** Luật periksa: không bao giờ 2 nhóm subtitle tampilkan bersamaan (mọi nhóm cùng 1 posisi). Trả danh sách galat. */
 export function cardOverlaps(cards) {
   const errs = [];
   for (let k = 0; k + 1 < cards.length; k++) {
     if (cards[k].end > cards[k + 1].start + 1e-6) errs.push(`"${cards[k].words.map((w) => w.w).join(' ')}" (${cards[k].start.toFixed(2)}–${cards[k].end.toFixed(2)} s) đè "${cards[k + 1].words.map((w) => w.w).join(' ')}" (từ ${cards[k + 1].start.toFixed(2)} s)`);
-    if (cards[k].end <= cards[k].start) errs.push(`nhóm ${k} dài 0 s`);
+    if (cards[k].end <= cards[k].start) errs.push(`nhóm ${k} panjang 0 s`);
   }
   return errs;
 }
 
-// Khoá: font, weight, size (px), upper, color, hi (chữ nhấn/karaoke), karaoke, cy (tâm dòng, phần khung),
+// Khoá: font, weight, size (px), upper, color, hi (teks nhấn/karaoke), karaoke, cy (tâm dòng, phần khung),
 // enter (fade | pop | pop-soft | slide-left | typewriter | ticker | slam | fade-slow),
-// stroke (px viền, mặc định 10 chữ hoa / 8), shadow (CSS text-shadow), box (thanh tin), quote (trích dẫn).
+// stroke (px viền, default 10 teks hoa / 8), shadow (CSS text-shadow), box (thanh tin), quote (trích dẫn).
 // Chép từ khối "look" của edit-styles/<id>.md.
 export const LOOKS = {
   'sach-gon': { font: "'Be Vietnam Pro'", weight: 800, size: 76, upper: false, color: '#FFFFFF', hi: '#FCE802', karaoke: false, cy: 0.70, enter: 'fade' },
@@ -100,7 +100,7 @@ export const LOOKS = {
   'top-danh-sach': { font: "'Bungee'", weight: 400, size: 78, upper: true, color: '#FFFFFF', hi: '#FF2E93', karaoke: false, cy: 0.74, enter: 'slide-left' },
   'review-san-pham': { font: "'Oswald'", weight: 700, size: 88, upper: true, color: '#FFFFFF', hi: '#A78BFA', karaoke: false, cy: 0.77, enter: 'pop-soft' },
   'huong-dan-buoc': { font: "'Space Grotesk'", weight: 700, size: 70, upper: false, color: '#FFFFFF', hi: '#5EA2FF', karaoke: false, cy: 0.72, enter: 'typewriter' },
-  'ban-tin-nhanh': {
+  'ban-tin-cepat': {
     font: "'Barlow Condensed'", weight: 700, size: 64, upper: true, color: '#FFFFFF', hi: '#00E5FF', karaoke: false, cy: 0.775, enter: 'ticker',
     box: { bg: '#0B1E3F', full: true, align: 'left', stroke: 0, tag: 'TIN NÓNG', tagBg: '#E8202A' },
   },
@@ -115,18 +115,18 @@ export const LOOKS = {
 };
 export const lookOf = (captionStyle) => LOOKS[captionStyle] || LOOKS['sach-gon'];
 
-// thanh tin (ticker): ô tag bên trái, chữ căn trái sau tag, cả thanh cao 1,5 em ở cy
-const TICKER = { tagX: 60, tagPad: 22, tagEm: 0.62, gap: 24, get right() { return Math.round(SAFE.x1 * OUT.width); } }; // mép phải theo khung đang dùng
+// thanh tin (ticker): ô tag di kiri, teks căn trái sau tag, cả thanh cao 1,5 em ở cy
+const TICKER = { tagX: 60, tagPad: 22, tagEm: 0.62, gap: 24, get right() { return Math.round(SAFE.x1 * OUT.width); } }; // mép phải theo khung đang pakai
 const tickerTagW = (look) => Math.round([...look.box.tag].length * 0.56 * look.size * TICKER.tagEm + 2 * TICKER.tagPad);
 
-/** Mép trên (px) của dòng phụ đề kiểu này — đồ hoạ đặt phía trên mép này. */
+/** Mép trên (px) của dòng subtitle kiểu này — đồ hoạ atur phía trên mép này. */
 export function captionTop(captionStyle) {
   const look = lookOf(captionStyle);
   if (look.enter === 'ticker') return Math.round(frameCy(look.cy) * OUT.height - 0.75 * look.size) - 8;
   return Math.round(frameCy(look.cy) * OUT.height - 0.6 * look.size * 1.18) - 8;
 }
 
-/** Cỡ chữ cho khối chữ tự xuống dòng: thu nhỏ tới khi ước số dòng ≤ maxLines (ước theo bề rộng trung bình 1 ký tự). */
+/** Cỡ teks cho khối teks tự xuống dòng: thu nhỏ tới khi ước số dòng ≤ maxLines (ước theo bề rộng trung bình 1 karakter). */
 export function fitBlock(text, widthPx, max, { maxLines = 4, em = 0.5, min = 40 } = {}) {
   const n = [...text].length;
   let size = max;
@@ -134,7 +134,7 @@ export function fitBlock(text, widthPx, max, { maxLines = 4, em = 0.5, min = 40 
   return size;
 }
 
-/** Chữ móc: "*3 GIÂY* LÀ XONG" → [{t, hi}] (chữ trong *…* là chữ nhấn). */
+/** Chữ móc: "*3 GIÂY* LÀ XONG" → [{t, hi}] (teks trong *…* là teks nhấn). */
 export function hookTextParts(text) {
   const parts = []; const re = /\*([^*]+)\*|([^*]+)/g; let m;
   while ((m = re.exec(String(text)))) { if (m[1]) parts.push({ t: m[1], hi: true }); else if (m[2]) parts.push({ t: m[2], hi: false }); }
@@ -159,8 +159,8 @@ export function quoteSpan(edl, dur) {
 
 /**
  * Ghi cảnh vào sceneDir. Trả {duration, cards, graphics, box}.
- * opts.captions=false: chỉ lớp đồ hoạ (bản nháp: phụ đề đã vẽ PIL trong nền). opts.accent: màu nhấn của đồ hoạ.
- * opts.style: thẻ kiểu (chữ móc hook.text, thanh bước graphics.stepTracker).
+ * opts.captions=false: chỉ lớp đồ hoạ (bản nháp: subtitle đã vẽ PIL trong nền). opts.accent: màu nhấn của đồ hoạ.
+ * opts.style: thẻ kiểu (teks móc hook.text, thanh langkah graphics.stepTracker).
  */
 export function writeCaptionScene(edl, sceneDir, { captions = true, accent, style = null } = {}) {
   const look = lookOf(edl.captions.style);
@@ -169,12 +169,12 @@ export function writeCaptionScene(edl, sceneDir, { captions = true, accent, styl
   let cards = captions && edl.captions.words.length ? captionCards(edl) : [];
   const gfx = (edl.graphics || []).length ? graphicsScene(edl, { accent: accent || look.hi, stepTracker: !!style?.graphics?.stepTracker, dur }) : null;
   const hiSet = new Set(edl.captions.hiOff ? [] : edl.captions.highlights);
-  // chữ nhấn: dòng chỉnh tay mang cờ hl riêng; tắt chữ nhấn (hiOff) thì không chữ nào nhấn
+  // teks nhấn: dòng chỉnh tay mang cờ hl riêng; matikan teks nhấn (hiOff) thì không teks nào nhấn
   const hi = { has: (i, wd) => !edl.captions.hiOff && (wd?.hl ?? hiSet.has(i)) };
   const x0 = Math.round(SAFE.x0 * OUT.width); const w = Math.round((SAFE.x1 - SAFE.x0) * OUT.width);
   const cy = Math.round(frameCy(look.cy) * OUT.height); const yMax = Math.round(captionFloor() * OUT.height); // cy theo khung (edl.mjs frameCy)
 
-  // câu trích dẫn: phụ đề thường tắt trong lúc đó
+  // câu trích dẫn: subtitle thường matikan trong lúc đó
   const qs = captions ? quoteSpan(edl, dur) : null;
   if (qs) {
     cards = cards.filter((c) => !(c.start >= qs.q0 - 1e-3 && c.start < qs.end));
@@ -187,15 +187,15 @@ export function writeCaptionScene(edl, sceneDir, { captions = true, accent, styl
   const shadow = look.shadow || (ticker ? 'none' : '0 6px 18px rgba(0,0,0,.55)');
 
   const cardHtml = cards.map((c, ci) => {
-    // dấu , . ; : cuối chữ không hiện trên phụ đề (giữ ? ! …)
+    // dấu , . ; : cuối teks không tampilkan trên subtitle (giữ ? ! …)
     const text = c.words.map((wd) => { const t = wd.w.replace(/[,.;:]+$/u, '') || wd.w; return look.upper ? t.toUpperCase() : t; });
     let size;
     if (ticker) {
-      // thanh tin: 1 dòng, thu cỡ theo bề ngang còn lại sau ô tag (Barlow Condensed ~0,46 em mỗi ký tự hoa)
+      // thanh tin: 1 dòng, thu cỡ theo bề ngang tersisa sau ô tag (Barlow Condensed ~0,46 em mỗi karakter hoa)
       const n = text.join(' ').length;
       size = Math.max(34, Math.min(look.size, Math.floor(tkW / (n * 0.46 + 0.4))));
     } else {
-      // thẻ 1 chữ dài thì thu nhỏ để vừa vùng an toàn (Anton ~0,48 em mỗi ký tự hoa)
+      // thẻ 1 teks panjang thì thu nhỏ để vừa vùng aman (Anton ~0,48 em mỗi karakter hoa)
       const longest = Math.max(...text.map((t) => t.length));
       size = c.words.length === 1 ? Math.min(look.size, Math.floor(w / (longest * 0.5 + 0.5))) : look.size;
     }
@@ -205,7 +205,7 @@ export function writeCaptionScene(edl, sceneDir, { captions = true, accent, styl
   });
   const html = cardHtml.join('\n  ');
 
-  // thanh tin: mỗi câu (chuỗi thẻ liền nhau tới dấu kết câu / khoảng lặng > 0,5 s) là 1 lượt thanh trượt vào
+  // thanh tin: mỗi câu (chuỗi thẻ liền nhau tới dấu kết câu / jeda hening > 0,5 s) là 1 lượt thanh trượt vào
   const runs = [];
   if (ticker) {
     cards.forEach((c, ci) => {
@@ -235,7 +235,7 @@ export function writeCaptionScene(edl, sceneDir, { captions = true, accent, styl
         break;
       }
       case 'typewriter': {
-        // ký tự k hiện ở c.start + k × min(0,035, (end − start) × 0,6 / số ký tự)
+        // karakter k tampilkan ở c.start + k × min(0,035, (end − start) × 0,6 / số karakter)
         const n = c.words.reduce((s, wd) => s + [...(wd.w.replace(/[,.;:]+$/u, '') || wd.w)].length, 0);
         const stepS = Math.min(0.035, ((c.end - c.start) * 0.6) / Math.max(1, n));
         lines.push(`tl.set('#c${ci} .ch', {opacity: 0}, ${t0});`);
@@ -284,7 +284,7 @@ export function writeCaptionScene(edl, sceneDir, { captions = true, accent, styl
     if (!qs.hold) timeline.push(`tl.to('#quote', {opacity: 0, duration: 0.3}, ${Math.max(lastO + 0.4, qs.end - 0.3).toFixed(3)}); tl.set('#quote', {autoAlpha: 0}, ${qs.end.toFixed(3)});`);
   }
 
-  // chữ móc to 0 → until (kiểu meo-15s)
+  // teks móc to 0 → until (kiểu meo-15s)
   let hookHtml = ''; let hookCss = '';
   if (captions && edl.hookText) {
     const ht = { font: "'Bangers'", size: 150, cy: 0.22, color: '#FFFFFF', hi: look.hi, ...(style?.hook?.text || {}) };
@@ -359,7 +359,7 @@ ${gfx ? `<script src="./lib/runtime/scene.js"></script>
   fs.mkdirSync(sceneDir, { recursive: true });
   fs.writeFileSync(path.join(sceneDir, 'index.html'), doc);
   syncLib(sceneDir);
-  // để render lại từng đoạn (chỉ thẻ đổi): khoá mỗi thẻ = HTML + lệnh timeline của nó (bỏ id theo số thứ tự)
+  // để render lại từng đoạn (chỉ thẻ đổi): khoá mỗi thẻ = HTML + lệnh timeline của nó (bỏ id theo số urutan)
   const noId = (x) => x.replace(/ id="c\d+(w\d+)?"/g, '').replace(/#c\d+(w\d+)?/g, '#c');
   const cardsMeta = cards.map((c, ci) => ({ s: +c.start.toFixed(3), e: +c.end.toFixed(3), k: noId(cardHtml[ci]) + '|' + noId(timeline[ci] || '') }));
   const global = JSON.stringify([edl.captions.style, look, quoteHtml, hookHtml, gfx ? gfx.html : null, gfx ? gfx.data : null, !!ticker, dur]);
@@ -367,10 +367,10 @@ ${gfx ? `<script src="./lib/runtime/scene.js"></script>
 }
 
 /**
- * Cảnh HyperFrames của RIÊNG 1 đồ hoạ, chỉ dài đúng khoảng nó hiện [from, from + dur) giây bản ra (lớp đồ hoạ tách khỏi
- * lớp phụ đề: sửa chữ/số/giờ 1 đồ hoạ chỉ render lại vài giây của nó). render(t) = gfxRender(from + t) — cùng HTML/CSS/
- * runtime với cảnh gộp, nên hình giống hệt. Có gsap để scene.js đăng ký window.__timelines.main (thiếu thì HyperFrames chờ
- * 45 s mới chụp).
+ * Cảnh HyperFrames của RIÊNG 1 đồ hoạ, chỉ panjang benar khoảng nó tampilkan [from, from + dur) detik bản ra (lớp đồ hoạ tách ktanya
+ * lớp subtitle: ubah teks/số/giờ 1 đồ hoạ chỉ render lại vài detik của nó). render(t) = gfxRender(from + t) — cùng HTML/CSS/
+ * runtime với cảnh gộp, nên hình giống hệt. Có gsap để scene.js đăng ký window.__timelines.main (kurang thì HyperFrames tunggu
+ * 45 s baru chụp).
  */
 export function writeGraphicScene(edl, g, sceneDir, { accent, from, dur }) {
   const look = lookOf(edl.captions.style);
@@ -410,11 +410,11 @@ export function writeGraphicScene(edl, g, sceneDir, { accent, from, dur }) {
   return { duration: d };
 }
 
-// Định dạng lớp chữ trong suốt (HyperFrames → ffmpeg chồng lên nền). LUMREELS_CAPTION_LAYER=png|webm|webm-fast|mov.
-// Đo lớp chữ 32 s (967 khung) trên máy 20 luồng + RTX 3070 Ti, HF render / cỡ / ghép (overlay + NVENC):
-//   webm VP9 alpha 63,7 s / 0,9 MB / 5,7 s · webm --vp9-cpu-used 8 64,5 s (không nhanh hơn: chậm ở chụp khung, không ở VP9)
-//   mov ProRes 4444 55,7 s / 87 MB / 6,3 s · png (chuỗi PNG RGBA, không mã hoá video) 45,3 s / 33 MB / 5,9 s → mặc định png.
-// Alpha: PNG không mất dữ liệu (VP9 alpha có mất), bản ghép png và webm giống nhau (SSIM 0,995, khác ở khung chữ đang mờ dần).
+// Định dạng lớp teks trong suốt (HyperFrames → ffmpeg chồng lên nền). LUMREELS_CAPTION_LAYER=png|webm|webm-fast|mov.
+// Đo lớp teks 32 s (967 khung) trên máy 20 luồng + RTX 3070 Ti, HF render / cỡ / ghép (overlay + NVENC):
+//   webm VP9 alpha 63,7 s / 0,9 MB / 5,7 s · webm --vp9-cpu-used 8 64,5 s (không cepat hơn: lambat ở chụp khung, không ở VP9)
+//   mov ProRes 4444 55,7 s / 87 MB / 6,3 s · png (chuỗi PNG RGBA, không mã hoá video) 45,3 s / 33 MB / 5,9 s → default png.
+// Alpha: PNG không mất data (VP9 alpha có mất), bản ghép png và webm giống nhau (SSIM 0,995, khác ở khung teks đang mờ dần).
 export const LAYERS = {
   webm: { name: 'webm', file: 'captions.webm', hf: ['--format', 'webm'], input: ['-c:v', 'libvpx-vp9'] },
   'webm-fast': { name: 'webm-fast', file: 'captions.webm', hf: ['--format', 'webm', '--vp9-cpu-used', '8'], input: ['-c:v', 'libvpx-vp9'] },
@@ -423,24 +423,24 @@ export const LAYERS = {
 };
 export const LAYER = LAYERS[String(process.env.LUMREELS_CAPTION_LAYER || '').trim().toLowerCase()] || LAYERS.png;
 
-/** Tham số ffmpeg đọc lớp chữ (chuỗi PNG: mẫu tên file + số khung đầu). */
+/** Tham số ffmpeg baca lớp teks (chuỗi PNG: mẫu tên file + số khung đầu). */
 export function layerInput(layer, file) {
   if (layer.input) return [...layer.input, '-i', file];
   const files = fs.readdirSync(file).filter((f) => /\.png$/i.test(f)).sort();
   const m = /^(.*?)(\d+)(\.png)$/i.exec(files[0] || '');
-  if (!m) throw new Error('lớp chữ PNG rỗng: ' + file);
+  if (!m) throw new Error('lớp teks PNG rỗng: ' + file);
   return ['-framerate', String(OUT.fps), '-start_number', String(Number(m[2])), '-i', path.join(file, `${m[1]}%0${m[2].length}d${m[3]}`)];
 }
 
-/** Render lớp chữ trong suốt (định dạng LAYER: WebM VP9 alpha / chuỗi PNG / ProRes 4444). */
+/** Render lớp teks trong suốt (format LAYER: WebM VP9 alpha / chuỗi PNG / ProRes 4444). */
 export async function renderCaptionLayer(sceneDir, outWebm, { log = console.log, onPct, format = LAYER.hf } = {}) {
   let last = -1;
   const r = await runHF(['render', sceneDir, '-o', outWebm, ...format, '-f', String(OUT.fps), '-q', 'looks', '--quiet'], {
     onLine: (l) => {
       const m = /^@hf-progress (.*)$/.exec(l);
-      if (m) { try { const p = JSON.parse(m[1]); onPct?.(p.pct); const b = Math.floor(p.pct / 20) * 20; if (b !== last) { last = b; log(`phụ đề HyperFrames ${p.pct}% ${p.code}`); } } catch { /* bỏ qua */ } }
+      if (m) { try { const p = JSON.parse(m[1]); onPct?.(p.pct); const b = Math.floor(p.pct / 20) * 20; if (b !== last) { last = b; log(`subtitle HyperFrames ${p.pct}% ${p.code}`); } } catch { /* lewati */ } }
     },
   });
-  if (r.code !== 0 || !fs.existsSync(outWebm)) throw new Error('HyperFrames render phụ đề lỗi: ' + r.out.trim().split(/\r?\n/).slice(-5).join(' | '));
+  if (r.code !== 0 || !fs.existsSync(outWebm)) throw new Error('HyperFrames render subtitle galat: ' + r.out.trim().split(/\r?\n/).slice(-5).join(' | '));
   return outWebm;
 }

@@ -2,7 +2,7 @@
   <a href="https://reels.lumtek.net"><img src="docs/img/readme/banner-en.jpg" alt="LumReels: type your content, pick a style, AI codes the scene and renders a 9:16 video" width="100%"></a>
 </p>
 
-<p align="center"><b>English</b> · <a href="README.vi.md">Tiếng Việt</a></p>
+<p align="center"><b>English</b> · <a href="README.vi.md">Bahasa Indonesia</a></p>
 
 <p align="center">
   <a href="https://reels.lumtek.net"><img alt="Browse the styles" src="https://img.shields.io/badge/browse_styles-reels.lumtek.net-ff4f6d?style=for-the-badge"></a>
@@ -32,18 +32,18 @@ Then paste an Anthropic key, or use Claude Code or a local model, and make your 
 
 ## What it does
 
-No stock footage and no drag-and-drop templates. The AI reads a written description of the style and **codes a brand-new HTML/SVG/WebGL scene** for your content, checks its own preview frames, then renders a 1080×1920 MP4 with music, sound effects and an English or Vietnamese voice-over.
+No stock footage and no drag-and-drop templates. The AI reads a written description of the style and **codes a brand-new HTML/SVG/WebGL scene** for your content, checks its own preview frames, then renders a 1080×1920 MP4 with music, sound effects and an English or Bahasa Indonesia voice-over.
 
 |  |  |
 |---|---|
-| 🎬 **160+ styles** | Faceless explainers, ads, mixed-media and Vietnamese culture: cosmic shaders, low-poly 3D, paper cut-outs, 8-bit pixel art, risograph, terminal UIs… Each style is a text file (palette, fonts, layout, beat-by-beat timing), not a video. |
+| 🎬 **160+ styles** | Faceless explainers, ads, mixed-media and Bahasa Indonesia culture: cosmic shaders, low-poly 3D, paper cut-outs, 8-bit pixel art, risograph, terminal UIs… Each style is a text file (palette, fonts, layout, beat-by-beat timing), not a video. |
 | ✍️ **AI writes the scene** | Claude writes a fresh scene for every piece of content, then checks its own preview frames and fixes what it sees. A **Rewrite script** button fits your text into the style's slots. |
-| 🔊 **Sound included** | 6 music styles and ~30 sound effects, all synthesized and synced to the motion. English voices come from Kokoro and Vietnamese voices from VieNeu, both running locally with edge-tts as fallback. Mixed to −14 LUFS. Swap music or voice without re-rendering the picture. |
+| 🔊 **Sound included** | 6 music styles and ~30 sound effects, all synthesized and synced to the motion. English voices come from Kokoro and Bahasa Indonesia voices from VieNeu, both running locally with edge-tts as fallback. Mixed to −14 LUFS. Swap music or voice without re-rendering the picture. |
 | 🧩 **Many styles at once** | Turn on **Pick multiple**, choose up to 12 styles, type your content once: one video per style (also `POST /api/jobs/batch`, `--template 009,045`, MCP `templateIds`). |
 | 🤖 **Built for AI agents** | MCP server, CLI and REST. Claude, Codex or any agent can create a video, submit a scene, preview, render, schedule, and drop the MP4 into a Google Drive folder. |
 | ⏱️ **3 seconds to 10 minutes** | Type `90` or `1:30`. Long videos are split into scenes, and every frame is a pure function of time, so renders are deterministic. |
-| 🔤 **Typography that holds up** | 25 font families with full Vietnamese diacritics. Missing glyphs, overflowing text and tiny type are flagged before rendering. |
-| ✂️ **Edit your own footage** (beta) | Drop in a talking-head clip you filmed and pick an edit style: LumReels transcribes it (Whisper large-v3, Vietnamese), lets Claude cut the pauses, false starts and retakes, then adds word-timed captions, punch-in zooms, a 9:16 reframe that follows your face, your music ducked under your voice and sound effects, mixed to −14 LUFS. Revise in plain words ("cut the first 3 seconds", "fewer zooms") without re-analysing. One-time setup: `node edit/setup.mjs` (Python 3.10–3.12, ~6 GB with the speech model). UI tab, `node cli.mjs edit`, REST `/api/edits`, MCP `edit_video`. |
+| 🔤 **Typography that holds up** | 25 font families with full Bahasa Indonesia diacritics. Missing glyphs, overflowing text and tiny type are flagged before rendering. |
+| ✂️ **Edit your own footage** (beta) | Drop in a talking-head clip you filmed and pick an edit style: LumReels transcribes it (Whisper large-v3, Bahasa Indonesia), lets Claude cut the pauses, false starts and retakes, then adds word-timed captions, punch-in zooms, a 9:16 reframe that follows your face, your music ducked under your voice and sound effects, mixed to −14 LUFS. Revise in plain words ("cut the first 3 seconds", "fewer zooms") without re-analysing. One-time setup: `node edit/setup.mjs` (Python 3.10–3.12, ~6 GB with the speech model). UI tab, `node cli.mjs edit`, REST `/api/edits`, MCP `edit_video`. |
 | 🎞️ **Long video to reels** (beta) | Paste a file path or a YouTube link (yt-dlp, only videos you have the rights to) of a podcast or livestream up to 4 hours: LumReels transcribes it in resumable 5-minute blocks, Claude picks moments that stand on their own, scores them 0–100 and says why. Review, nudge the edges, pick a style per clip, then build each one into a 9:16 reel you can keep editing in Studio, or let it auto-build the top N. UI tab, `node cli.mjs long`, REST `/api/longs`, MCP `cut_long_video`. |
 | 🎥 **B-roll** (beta) | In Edit, LumReels reads what you say and suggests matching cutaways: free stock from Pexels and Pixabay (your own free key), your own clips from **My footage** (tag them, say the tag, it cuts in), or a segment you pick from YouTube right inside the app (search by keyword, Creative Commons by default, set in/out while watching, up to 60 s). Or tick up to 5 clips with **Let AI look** and press **AI pick segments**: the AI watches them and proposes which 2–6 s parts fit which moment of your talk, with a reason for each; accept one or all. B-roll gets its own row on the Studio timeline. CLI `broll-lib`, MCP `add_broll`. |
 
@@ -110,7 +110,7 @@ npm start        # opens http://127.0.0.1:4400
 
 `npm start` checks GitHub for a newer version first and offers to update (`git pull` + `npm install` when dependencies changed). The UI also shows a banner when an update is available. Skip with `LUMREELS_SKIP_UPDATE=1`, auto-accept with `LUMREELS_AUTO_UPDATE=1`.
 
-Pick a style, type your content, choose length, music and voice, then hit **Build video**. The web UI is in English and Vietnamese: it follows your browser language, and the **EN / VI** switch in the top-right corner changes it. The API, CLI and MCP tools work with content in any language.
+Pick a style, type your content, choose length, music and voice, then hit **Build video**. The web UI is in English and Bahasa Indonesia: it follows your browser language, and the **EN / VI** switch in the top-right corner changes it. The API, CLI and MCP tools work with content in any language.
 
 <p align="center"><img src="docs/img/ui-luoi-mau.png" alt="LumReels UI: style grid on the left; content, length and audio on the right" width="88%"></p>
 
@@ -145,7 +145,7 @@ If the Anthropic key is wrong or revoked (401/403) and Claude Code is available,
 
 ```bash
 pip install kokoro soundfile   # English voices, runs locally
-pip install vieneu             # Vietnamese voices, runs locally
+pip install vieneu             # Bahasa Indonesia voices, runs locally
 pip install edge-tts           # online fallback for both
 ```
 
@@ -210,7 +210,7 @@ Each scene is an HTML page that declares `VideoScene.define({ duration, render(t
 
 ## Docs
 
-The detailed docs are in Vietnamese for now. Machine translation handles them well, and the code and CLI flags are self-explanatory.
+The detailed docs are in Bahasa Indonesia for now. Machine translation handles them well, and the code and CLI flags are self-explanatory.
 
 | | |
 |---|---|
@@ -223,4 +223,4 @@ The detailed docs are in Vietnamese for now. Machine translation handles them we
 
 [MIT](LICENSE). Rendering by [HyperFrames](https://www.npmjs.com/package/hyperframes) (Apache-2.0); fonts under OFL; English TTS by [Kokoro](https://huggingface.co/hexgrad/Kokoro-82M) (Apache-2.0). The repo ships no reference videos. Each style is only a written description, and all on-screen text comes from your content. Third-party licenses: [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
 
-<p align="center"><sub>Made by Lumtek · Vietnam</sub></p>
+<p align="center"><sub>Made by Lumtek · Indonesia</sub></p>

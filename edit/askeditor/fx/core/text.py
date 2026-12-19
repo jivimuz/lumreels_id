@@ -35,7 +35,7 @@ FACES = {
 }
 
 
-# [LumReels] Vietnamese: Poppins has no Vietnamese letters (ơ, ư, ạ, ằ…), so with FX_LANG=vi its
+# [LumReels] Bahasa Indonesia: Poppins has no Bahasa Indonesia letters (ơ, ư, ạ, ằ…), so with FX_LANG=vi its
 # faces are drawn in Be Vietnam Pro (OFL), which `node edit/setup.mjs` builds into
 # fonts/BeVietnamPro/ from LumReels' own font files.
 import os as _os

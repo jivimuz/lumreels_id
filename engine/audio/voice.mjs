@@ -12,22 +12,31 @@ import { isCloneVoice, cloneRef } from './voice-store.mjs';
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 export const DEFAULT_VOICE = 'Hải Đăng';
 export const DEFAULT_VOICE_EN = 'af_heart';
-const PY = process.env.LUMREELS_PYTHON || 'python';
+export const DEFAULT_VOICE_ID = 'edge:id-ID-ArdiNeural';
+const PY = process.env.LUMREELS_PYTHON || (process.platform === 'win32' ? 'python' : 'python3');
 
 /** Giọng Kokoro: a/b = Mỹ/Anh, f/m = nữ/nam (af_heart, bm_george…). */
 export const isKokoroVoice = (v) => /^[ab][fm]_[a-z]+$/.test(String(v));
-/** Ngôn ngữ của 1 giọng: Kokoro và edge en-* → 'en', còn lại 'vi'. */
+/** Ngôn ngữ của 1 giọng: Kokoro và edge en-* → 'en', edge id-* → 'id', còn lại 'vi'. */
 export function voiceLang(v) {
   const s = String(v || '').replace(/^edge:/, '');
-  return isKokoroVoice(s) || /^en-[A-Z]{2}-/.test(s) ? 'en' : 'vi';
+  if (isKokoroVoice(s) || /^en-[A-Z]{2}-/.test(s)) return 'en';
+  if (/^id-[A-Z]{2}-/.test(s)) return 'id';
+  return 'vi';
 }
 // Chữ cái chỉ tiếng Việt có (không tính á/é/í… vì tiếng Tây Ban Nha/Pháp cũng có).
 const VI_CHARS = /[ăâđêôơưạảãấầẩẫậắằẳẵặẹẻẽếềểễệỉĩịọỏõốồổỗộớờởỡợụủũứừửữựỳỵỷỹ]/i;
-/** Đoán ngôn ngữ nội dung: có dấu tiếng Việt → 'vi', không thì 'en'. Trống → 'vi'. */
+// Từ chức năng + từ vựng chủ đề thường gặp trong tiếng Indonesia, gần như không xuất hiện trong tiếng Anh thường.
+const ID_WORDS = /\b(yang|dan|untuk|dengan|adalah|tidak|akan|dari|pada|juga|atau|karena|jika|saat|bisa|dalam|kami|anda|kita|mereka|ini|itu|saya|nya|di|ke|ya|cara|uang|bulan|tahun|hari|murah|mahal|cepat|mudah|sehat|makan|makanan|minuman|kerja|rumah|anak|baru|besar|kecil|produk|jualan|resep|diskon|promo|gratis|setiap|banyak|sekali|sudah|belum|harus|ingin|mau|lagi|sama|lebih|paling|orang|usaha|bisnis)\b/gi;
+const EN_WORDS = /\b(the|and|for|with|is|are|to|of|in|on|this|that|your|you|we|our|it|not|from|will)\b/gi;
+/** Đoán ngôn ngữ nội dung: có dấu tiếng Việt → 'vi'; không có chữ cái latin → 'vi'; còn lại so điểm từ khoá Indonesia/Anh. */
 export function detectLang(text) {
   const s = String(text || '');
   if (VI_CHARS.test(s)) return 'vi';
-  return /[a-z]{2}/i.test(s) ? 'en' : 'vi';
+  if (!/[a-z]{2}/i.test(s)) return 'vi';
+  const idScore = (s.match(ID_WORDS) || []).length;
+  const enScore = (s.match(EN_WORDS) || []).length;
+  return idScore > enScore ? 'id' : 'en';
 }
 
 // Cách đọc cho TTS; chữ trên màn hình giữ nguyên. "Lum phin" là cách duy nhất whisper nghe ra đúng "Lumfin" (đã thử 7 cách).
@@ -102,10 +111,16 @@ const SAY_EN = [
   [new RegExp(String.raw`\b(${NUM})\s?(bn|tn|[kKmMbB])\b`, 'g'), (_, n, m) => `${numToEnglish(n)} ${MULT[m]}`],
   [new RegExp(String.raw`(${NUM})`, 'g'), (_, n) => numToEnglish(n)],
 ];
-/** Chữ trên màn hình → chữ đưa vào TTS. lang 'en' đọc số/%, $, năm kiểu Anh; 'vi' giữ cách đọc tiếng Việt. */
+// Indonesia: chữ cái đọc tự nhiên qua edge-tts, chỉ cần đổi vài ký hiệu chung.
+const SAY_ID = [
+  [/&/g, ' dan '],
+  [/(\d+(?:[.,]\d+)?)\s*%/g, '$1 persen'],
+];
+/** Chữ trên màn hình → chữ đưa vào TTS. lang 'en' đọc số/%, $, năm kiểu Anh; 'id' đổi vài ký hiệu; 'vi' giữ cách đọc tiếng Việt. */
 export function toSpeech(text, lang = 'vi') {
   let s = String(text);
-  for (const [re, rep] of lang === 'en' ? SAY_EN : SAY) s = s.replace(re, rep);
+  const table = lang === 'en' ? SAY_EN : lang === 'id' ? SAY_ID : SAY;
+  for (const [re, rep] of table) s = s.replace(re, rep);
   return s.replace(/[*_#]/g, '').replace(/\s+/g, ' ').trim();
 }
 
@@ -118,14 +133,14 @@ const EDGE_EN = { af: 'en-US-AvaMultilingualNeural', am: 'en-US-AndrewNeural', b
 const FEMALE = /trúc ly|mai anh|thùy dung|ngọc|đoan|mỹ duyên|quỳnh anh|kim thanh/i;
 /** Tên giọng edge-tts dùng khi dự phòng cho 1 giọng bất kỳ. */
 export function edgeVoiceFor(voice) {
-  const v = String(voice || '');
+  const v = String(voice || '').replace(/^edge:/, '');
   if (/^[a-z]{2}-[A-Z]{2}-\w+Neural$/.test(v)) return v;
   if (isKokoroVoice(v)) return EDGE_EN[v.slice(0, 2)];
   return FEMALE.test(v) ? EDGE.female : EDGE.male;
 }
 
-async function toWav48(src, dst) {
-  const r = await run('ffmpeg', ['-y', '-v', 'error', '-i', src, '-ac', '1', '-ar', String(SR), '-c:a', 'pcm_s16le', dst]);
+async function toWav48(src, dst, signal) {
+  const r = await run('ffmpeg', ['-y', '-v', 'error', '-i', src, '-ac', '1', '-ar', String(SR), '-c:a', 'pcm_s16le', dst], { signal });
   if (r.code !== 0) throw new Error('ffmpeg đổi giọng sang WAV lỗi: ' + r.out.slice(-300));
 }
 /** Cắt lặng đầu/cuối (ngưỡng −40 dBFS, chừa 30 ms) và chuẩn hoá RMS. */
@@ -140,6 +155,36 @@ function trimNormalize(file) {
   return y.length / SR;
 }
 
+export function splitLongLines(lines, maxLength = 200) {
+  const out = [];
+  for (const l of (lines || [])) {
+    const text = String(l.text || '').trim();
+    if (!text) continue;
+    if (text.length <= maxLength) {
+      out.push(l);
+      continue;
+    }
+    const sentences = text.match(/[^.!?]+[.!?]+|\s*[^.!?]+/g) || [text];
+    let curT = l.t;
+    let curText = '';
+    for (const s of sentences) {
+      if ((curText + ' ' + s).trim().length > maxLength) {
+        if (curText.trim()) {
+          out.push({ t: curT, text: curText.trim(), say: l.say });
+          curT += Math.max(1, curText.trim().split(/\s+/).length * 0.3);
+        }
+        curText = s;
+      } else {
+        curText = (curText ? curText + ' ' : '') + s;
+      }
+    }
+    if (curText.trim()) {
+      out.push({ t: curT, text: curText.trim(), say: l.say });
+    }
+  }
+  return out;
+}
+
 /**
  * lines: [{t, text, say?}] → [{t, text, file, dur}]. workDir chứa cache voice-<hash>.wav.
  * engine: 'vieneu' | 'kokoro' | 'edge'. Lỗi VieNeu/Kokoro thì tự chuyển edge-tts (cùng ngôn ngữ, cùng giới),
@@ -148,11 +193,33 @@ function trimNormalize(file) {
 // Mỗi lúc chỉ 1 lượt TTS (VieNeu/Kokoro nạp mô hình nặng): xếp hàng trong tiến trình.
 let ttsChain = Promise.resolve();
 export function synthVoice(...args) {
-  const p = ttsChain.then(() => synthVoiceNow(...args));
+  const [lines, workDir, options = {}] = args;
+  const p = ttsChain.then(() => {
+    if (options.signal?.aborted) throw abortError(options.signal);
+    return synthVoiceNow(lines, workDir, options);
+  });
   ttsChain = p.catch(() => {});
-  return p;
+  return raceAbort(p, options.signal);
 }
-async function synthVoiceNow(lines, workDir, { engine = 'vieneu', voice = DEFAULT_VOICE, log = console.log, fallback = true } = {}) {
+function abortError(signal) {
+  if (signal?.reason instanceof Error) return signal.reason;
+  const error = new Error('The operation was aborted');
+  error.name = 'AbortError';
+  return error;
+}
+function raceAbort(promise, signal) {
+  if (!signal) return promise;
+  if (signal.aborted) return Promise.reject(abortError(signal));
+  let onAbort;
+  const aborted = new Promise((_, reject) => {
+    onAbort = () => reject(abortError(signal));
+    signal.addEventListener('abort', onAbort, { once: true });
+  });
+  return Promise.race([promise, aborted]).finally(() => signal.removeEventListener('abort', onAbort));
+}
+async function synthVoiceNow(lines, workDir, { engine = 'vieneu', voice = DEFAULT_VOICE, log = console.log, fallback = true, signal } = {}) {
+  if (signal?.aborted) throw abortError(signal);
+  lines = splitLongLines(lines, 200);
   fs.mkdirSync(workDir, { recursive: true });
   if (engine === 'vieneu' && isKokoroVoice(voice)) engine = 'kokoro';
   // giọng nhân bản: lỗi rõ ràng nếu đã xoá; cache theo cả đoạn mẫu (refHash)
@@ -173,10 +240,10 @@ async function synthVoiceNow(lines, workDir, { engine = 'vieneu', voice = DEFAUL
     const jf = path.join(workDir, 'tts-jobs.json');
     fs.writeFileSync(jf, JSON.stringify(raw, null, 1));
     log(`giọng: ${label} "${clone ? clone.name + ' (nhân bản ' + voice + ')' : voice}" đọc ${todo.length} câu (nạp mô hình lần đầu hơi lâu)…`);
-    const r = await run(PY, [path.join(HERE, script), jf], { env: { ...process.env, PYTHONIOENCODING: 'utf-8' } });
+    const r = await run(PY, [path.join(HERE, script), jf], { env: { ...process.env, PYTHONIOENCODING: 'utf-8' }, signal });
     let miss = 0;
     for (let i = 0; i < todo.length; i++) {
-      if (fs.existsSync(raw[i].out)) { await toWav48(raw[i].out, todo[i].file); fs.rmSync(raw[i].out, { force: true }); } else miss++;
+      if (fs.existsSync(raw[i].out)) { await toWav48(raw[i].out, todo[i].file, signal); fs.rmSync(raw[i].out, { force: true }); } else miss++;
     }
     if (r.code !== 0 || miss) {
       const errs = r.out.split(/\r?\n/).filter((l) => l.includes('"ok": false')).slice(-1).map((l) => l.slice(0, 300)).join(' ');
@@ -188,9 +255,9 @@ async function synthVoiceNow(lines, workDir, { engine = 'vieneu', voice = DEFAUL
     if (!fallback) throw new Error(`Không tạo được giọng đọc ${engine} cho "${it.spoken}"`);
     const ev = edgeVoiceFor(voice), mp3 = it.file.replace(/\.wav$/, '.mp3');
     log(`giọng: edge-tts ${ev}: "${it.spoken}"`);
-    const r = await run(PY, ['-m', 'edge_tts', '--voice', ev, '--text', it.spoken, '--write-media', mp3], { env: { ...process.env, PYTHONIOENCODING: 'utf-8' } });
+    const r = await run(PY, ['-m', 'edge_tts', '--voice', ev, '--text', it.spoken, '--write-media', mp3], { env: { ...process.env, PYTHONIOENCODING: 'utf-8' }, signal });
     if (r.code !== 0 || !fs.existsSync(mp3)) throw new Error(`Không tạo được giọng đọc (${LOCAL ? LOCAL[0] + ' và ' : ''}edge-tts đều lỗi): ` + r.out.slice(-300));
-    await toWav48(mp3, it.file); fs.rmSync(mp3, { force: true });
+    await toWav48(mp3, it.file, signal); fs.rmSync(mp3, { force: true });
   }
   const out = [];
   const meta = path.join(workDir, 'voice-meta.json');

@@ -1,9 +1,9 @@
-// Cắt clip dài thành nhiều reels (docs/design/cat-clip-dai.md). Hồ sơ longs/<id>/ đứng TRƯỚC pipeline Edit:
-//   S0 tải YouTube (tuỳ chọn, yt-dlp) → S1 nạp (ffprobe + chữ ký) → S2 bản xem trước 540p + tiếng 16 kHz thô
-//   → S3 chép lời theo khối (dưới khoá toàn máy, chạy tiếp được) ∥ S4 quét hình (CPU) → transcript.json + visual.json
-//   → S5 chọn ứng viên (LLM map từng khúc → khử trùng → LLM rank) → candidates.json → người duyệt
-//   → S6 dựng: mỗi ứng viên = cắt file nguồn ngắn (đệm 1 s) + 1 edit thường (createEdit + runEditJob, khoá sẵn có).
-// Mỗi bước ghi stages.<tên>.done vào long.json; chạy lại bỏ qua bước đã xong. Reel là edit thường: Studio dùng nguyên.
+// Cắt clip panjang thành nhiều reels (docs/design/cat-clip-dai.md). Hồ sơ longs/<id>/ đứng TRƯỚC pipeline Edit:
+//   S0 tải YouTube (opsional, yt-dlp) → S1 nạp (ffprobe + teks ký) → S2 pratinjau 540p + tiếng 16 kHz thô
+//   → S3 chép lời theo khối (dưới khoá toàn máy, jalankan tiếp được) ∥ S4 quét hình (CPU) → transcript.json + visual.json
+//   → S5 pilih ứng viên (LLM map từng khúc → khử duplikat → LLM rank) → candidates.json → người duyệt
+//   → S6 dựng: mỗi ứng viên = cắt file nguồn pendek (đệm 1 s) + 1 edit thường (createEdit + runEditJob, khoá sẵn có).
+// Mỗi langkah tulis stages.<tên>.done vào long.json; jalankan ulang lewati langkah telah selesalah. Reel là edit thường: Studio pakai nguyên.
 import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
@@ -29,7 +29,7 @@ export const CID_RE = /^c\d{2,3}$/;
 export const VIDEO_EXT = new Set(['.mp4', '.mov', '.m4v', '.mkv', '.webm', '.avi', '.3gp', '.ts', '.mts']);
 export const MAX_LONG_SECONDS = 4 * 3600;
 export const STAGES = ['download', 'preview', 'transcribe', 'visual', 'select'];
-const PAD = 1; // giây đệm hai đầu file nguồn ngắn của mỗi reel
+const PAD = 1; // detik đệm hai đầu file nguồn pendek của mỗi reel
 
 const readJson = (f, d = null) => { try { return JSON.parse(fs.readFileSync(f, 'utf8')); } catch { return d; } };
 export const longDir = (id) => path.join(LONGS, id);
@@ -56,26 +56,26 @@ function writeLong(id, patch) {
 }
 const stage = (id, name, patch) => { const cur = readJson(longFile(id), {}); return writeLong(id, { stages: { ...(cur.stages || {}), [name]: { ...(cur.stages?.[name] || {}), ...patch } } }); };
 function logLine(id, s) {
-  try { fs.appendFileSync(path.join(longDir(id), 'log.txt'), `[${new Date().toISOString().slice(11, 19)}] ${s}\n`); } catch { /* bỏ qua */ }
+  try { fs.appendFileSync(path.join(longDir(id), 'log.txt'), `[${new Date().toISOString().slice(11, 19)}] ${s}\n`); } catch { /* lewati */ }
 }
 const RUNNING = ['queued', 'downloading', 'scanning', 'selecting', 'building'];
 
-/** Hồ sơ đang "chạy" mà tiến trình giữ nó đã chết (server tắt giữa chừng) → interrupted (bấm Chạy tiếp). */
+/** Hồ sơ đang "jalankan" mà proses giữ nó đã chết (server matikan giữa chừng) → interrupted (klik Chạy tiếp). */
 function reap(L) {
   if (!L || !RUNNING.includes(L.status) || pidAlive(L.pid)) return L;
-  return writeLong(L.id, { status: 'interrupted', note: `bị ngắt giữa chừng lúc "${L.stage || L.status}" — bấm Chạy tiếp` });
+  return writeLong(L.id, { status: 'interrupted', note: `bị ngắt giữa chừng lúc "${L.stage || L.status}" — klik Chạy tiếp` });
 }
 export function readLong(id) { return LONG_ID_RE.test(String(id)) ? reap(readJson(longFile(id))) : null; }
 
-// ---- candidates.json: mọi lần sửa đọc bản MỚI NHẤT rồi ghi ngay (đồng bộ, không await ở giữa) ----
-/** fn(doc) sửa tại chỗ; trả giá trị fn. Không có file → fn(null) (fn tự quyết). */
+// ---- candidates.json: mọi lần ubah baca bản MỚI NHẤT rồi tulis ngay (đồng bộ, không await di tengah) ----
+/** fn(doc) ubah tại chỗ; kembalikan giá trị fn. Tidak ada file → fn(null) (fn tự quyết). */
 function updCand(id, fn) {
   const doc = readJson(candFile(id));
   const r = fn(doc);
   if (doc) writeAtomic(candFile(id), doc);
   return r;
 }
-/** Thao tác có await (ảnh nhỏ…) trên cùng hồ sơ chạy lần lượt (khoá theo hồ sơ trong tiến trình). */
+/** Thao tác có await (ảnh nhỏ…) trên cùng hồ sơ jalankan lần lượt (khoá theo hồ sơ trong proses). */
 const candLocks = new Map();
 function lockCand(id, fn) {
   const prev = candLocks.get(id) || Promise.resolve();
@@ -85,32 +85,32 @@ function lockCand(id, fn) {
   tail.then(() => { if (candLocks.get(id) === tail) candLocks.delete(id); });
   return p;
 }
-/** Ảnh nhỏ cho 1 bản sao ứng viên, rồi ghi thumbAt vào bản mới nhất. */
+/** Ảnh nhỏ cho 1 bản sao ứng viên, rồi tulis thumbAt vào versi baru nhất. */
 async function thumbOne(id, c) {
   const cc = { ...c };
   await thumbs(id, [cc]);
   updCand(id, (doc) => { const x = doc?.items?.find((y) => y.id === c.id); if (x && cc.thumbAt !== undefined) x.thumbAt = cc.thumbAt; });
 }
 
-// ---- việc đang chạy trong tiến trình này (để huỷ) ----
+// ---- việc sedang berjalan trong proses này (để huỷ) ----
 const active = new Map(); // id → {ac: AbortController, kind}
 
 function freeBytes(dir) { try { const s = fs.statfsSync(dir); return Number(s.bavail) * Number(s.bsize); } catch { return Infinity; } }
 
-// ---- kiểm đầu vào ----
+// ---- periksa đầu vào ----
 /**
  * Đường dẫn video trên máy: file cục bộ có thật, đuôi video. Từ chối URL (http:, file:, …) và đường mạng \\máy\chia-sẻ:
- * ffprobe tự mở URL/đường mạng (gọi ra ngoài) nếu để lọt.
+ * ffprobe tự buka URL/đường mạng (panggil ra ngoài) nếu để lọt.
  */
 export function localVideoPath(p) {
   const raw = String(p ?? '').trim();
-  if (!raw) throw httpErr(400, 'cần đường dẫn file video');
-  if (/^[a-z][a-z0-9+.-]+:/i.test(raw) && !/^[a-z]:[\\/]/i.test(raw)) throw httpErr(400, 'chỉ nhận đường dẫn file trên máy, không nhận URL');
-  if (/^[\\/]{2}/.test(raw)) throw httpErr(400, 'chỉ nhận file trên máy này, không nhận đường dẫn mạng');
+  if (!raw) throw httpErr(400, 'cần path file video');
+  if (/^[a-z][a-z0-9+.-]+:/i.test(raw) && !/^[a-z]:[\\/]/i.test(raw)) throw httpErr(400, 'chỉ nhận path file trên máy, không nhận URL');
+  if (/^[\\/]{2}/.test(raw)) throw httpErr(400, 'chỉ nhận file trên máy này, không nhận path mạng');
   const file = path.resolve(raw);
-  if (!VIDEO_EXT.has(path.extname(file).toLowerCase())) throw httpErr(415, `định dạng ${path.extname(file) || '?'} chưa hỗ trợ`);
+  if (!VIDEO_EXT.has(path.extname(file).toLowerCase())) throw httpErr(415, `format ${path.extname(file) || '?'} belum didukung`);
   let st; try { st = fs.statSync(file); } catch { st = null; }
-  if (!st?.isFile()) throw httpErr(404, `không thấy file ${raw}`);
+  if (!st?.isFile()) throw httpErr(404, `file tidak ditemukan ${raw}`);
   return file;
 }
 const num = (v, d) => (v === undefined || v === null || v === '' ? d : Number(v));
@@ -122,16 +122,16 @@ export function parseLongParams(input = {}) {
   if (!Number.isInteger(maxSec) || maxSec < 15 || maxSec > 180 || maxSec <= minSec) throw httpErr(400, 'maxSec phải là số nguyên 15–180 và lớn hơn minSec');
   if (!Number.isInteger(count) || count < 1 || count > 40) throw httpErr(400, 'count phải là số nguyên 1–40');
   const style = String(input.style || 'podcast-trich-doan');
-  if (!listStyles().includes(style)) throw httpErr(400, `không có kiểu edit "${style}"`);
+  if (!listStyles().includes(style)) throw httpErr(400, `tidak ada gaya edit "${style}"`);
   let ratio; try { ratio = normRatio(input.ratio); } catch (e) { throw httpErr(400, e.message); }
   const sc = String(input.sourceCaptions || 'no');
   if (!['yes', 'no'].includes(sc)) throw httpErr(400, 'sourceCaptions phải là yes hoặc no');
   const auto = num(input.auto, 0);
-  if (!Number.isInteger(auto) || auto < 0 || auto > 40) throw httpErr(400, 'auto phải là số nguyên 0–40 (0 = dừng ở màn duyệt)');
+  if (!Number.isInteger(auto) || auto < 0 || auto > 40) throw httpErr(400, 'auto phải là số nguyên 0–40 (0 = hentikan ở màn duyệt)');
   return { lang, minSec, maxSec, count, style, ratio, sourceCaptions: sc, content: String(input.content || '').slice(0, 2000), names: parseNames(input.names), auto: Math.min(auto, count) };
 }
 
-/** Chữ ký nhanh: cỡ + mtime + băm 1 MB đầu/cuối (file 10 GB không băm cả). */
+/** Chữ ký cepat: cỡ + mtime + băm 1 MB đầu/cuối (file 10 GB không băm cả). */
 function quickSig(file) {
   const st = fs.statSync(file); const h = crypto.createHash('sha256'); const fd = fs.openSync(file, 'r');
   try {
@@ -144,10 +144,10 @@ function quickSig(file) {
 
 async function probeLong(file) {
   let info;
-  try { info = await probeSource(file); } catch (e) { throw httpErr(422, `không đọc được video (${path.basename(file)}): ${e.message}`); }
-  if (!Number.isFinite(info.duration) || info.duration < 30) throw httpErr(422, 'video quá ngắn (dưới 30 giây): dùng tab Edit video thường');
-  if (!info.hasAudio) throw httpErr(422, 'video không có tiếng: cần tiếng nói để tìm đoạn hay');
-  if (info.duration > MAX_LONG_SECONDS) throw httpErr(422, `video dài ${Math.round(info.duration / 60)} phút; tối đa ${MAX_LONG_SECONDS / 3600} giờ`);
+  try { info = await probeSource(file); } catch (e) { throw httpErr(422, `không baca được video (${path.basename(file)}): ${e.message}`); }
+  if (!Number.isFinite(info.duration) || info.duration < 30) throw httpErr(422, 'video terlalu pendek (dưới 30 detik): pakai tab Edit video thường');
+  if (!info.hasAudio) throw httpErr(422, 'video tidak ada tiếng: cần tiếng nói để cari đoạn hay');
+  if (info.duration > MAX_LONG_SECONDS) throw httpErr(422, `video panjang ${Math.round(info.duration / 60)} menit; maksimal ${MAX_LONG_SECONDS / 3600} giờ`);
   return info;
 }
 const srcOf = (file, info, extra = {}) => ({
@@ -156,12 +156,12 @@ const srcOf = (file, info, extra = {}) => ({
 });
 
 /**
- * Tạo hồ sơ (chưa chạy). input: {path | url, lang, minSec, maxSec, count, style, ratio, sourceCaptions, content, names, auto}.
- * path: file trên máy (không chép); url: link YouTube (tải khi chạy).
- * upload {file, name}: CHỈ do REST multipart tự đặt (tham số thứ 2, không bao giờ lấy từ input) — có upload thì bỏ path/url.
+ * Tạo hồ sơ (chưa jalankan). input: {path | url, lang, minSec, maxSec, count, style, ratio, sourceCaptions, content, names, auto}.
+ * path: file trên máy (không chép); url: link YouTube (tải khi jalankan).
+ * upload {file, name}: CHỈ do REST multipart tự atur (tham số thứ 2, không bao giờ lấy từ input) — có upload thì bỏ path/url.
  */
 export async function createLong(input = {}, { id = newLongId(), upload = null } = {}) {
-  if (!LONG_ID_RE.test(id)) throw httpErr(400, 'id không hợp lệ');
+  if (!LONG_ID_RE.test(id)) throw httpErr(400, 'id tidak valid');
   const ready = editReady();
   if (!ready.ready) throw httpErr(503, ready.note);
   const params = parseLongParams(input);
@@ -178,16 +178,16 @@ export async function createLong(input = {}, { id = newLongId(), upload = null }
   fs.mkdirSync(longDir(id), { recursive: true });
   const need = 0.45e9 * (info.duration / 3600) + 2e9;
   const free = freeBytes(LONGS);
-  if (free < need) throw httpErr(507, `ổ đĩa còn ${(free / 1e9).toFixed(1)} GB, cần ≥ ${(need / 1e9).toFixed(1)} GB để quét clip ${Math.round(info.duration / 60)} phút`);
+  if (free < need) throw httpErr(507, `ổ đĩa còn ${(free / 1e9).toFixed(1)} GB, cần ≥ ${(need / 1e9).toFixed(1)} GB để quét clip ${Math.round(info.duration / 60)} menit`);
   return writeLong(id, { ...base, source: srcOf(file, info, { name: upload?.name || path.basename(file), uploaded: !!upload }) });
 }
 
-// ---- S2: bản xem trước 540p + tiếng 16 kHz mono thô (1 lượt ffmpeg) ----
+// ---- S2: pratinjau 540p + tiếng 16 kHz mono thô (1 lượt ffmpeg) ----
 function ffmpegProgress(args, { durationS, onPct, signal }) {
   return new Promise((resolve) => {
     const p = spawn('ffmpeg', ['-hide_banner', '-nostats', '-progress', 'pipe:1', ...args], { windowsHide: true });
     let err = ''; let buf = '';
-    const stop = () => { try { p.kill('SIGKILL'); } catch { /* đã tắt */ } };
+    const stop = () => { try { p.kill('SIGKILL'); } catch { /* đã matikan */ } };
     if (signal?.aborted) stop(); else signal?.addEventListener('abort', stop, { once: true });
     p.stdout.on('data', (d) => {
       buf += d; let i;
@@ -214,28 +214,28 @@ async function makePreview(L, { onPct, signal, log }) {
     const r = await ffmpegProgress(['-y', '-i', src.file, '-map', '0:v:0', '-map', '0:a:0', '-vf', vf.join(','), '-fps_mode', 'cfr',
       ...videoArgs(kind, { quality: 25, speed: 'fast', gop: 60 }), '-pix_fmt', 'yuv420p', '-c:a', 'aac', '-b:a', '96k', '-ac', '2', '-movflags', '+faststart', tmpV,
       '-map', '0:a:0', '-ac', '1', '-ar', '16000', '-f', 's16le', tmpA], { durationS: src.duration, onPct, signal });
-    if (signal?.aborted) throw new Error('đã huỷ');
-    if (r.code !== 0) throw new Error('bản xem trước lỗi: ' + r.err.trim().split(/\r?\n/).slice(-3).join(' | '));
+    if (signal?.aborted) throw new Error('dibatalkan');
+    if (r.code !== 0) throw new Error('pratinjau galat: ' + r.err.trim().split(/\r?\n/).slice(-3).join(' | '));
   };
   const enc = await pickEncoder();
   try { await go(enc.kind); } catch (e) {
     if (enc.kind !== 'gpu' || signal?.aborted) throw e;
-    log(`  NVENC lỗi (${e.message.slice(0, 160)}), làm lại bằng libx264`);
+    log(`  NVENC galat (${e.message.slice(0, 160)}), làm lại bằng libx264`);
     await go('cpu');
   }
   fs.renameSync(tmpV, out); fs.renameSync(tmpA, pcm);
   return { encoder: enc.kind, bytes: fs.statSync(out).size };
 }
 
-// ---- chạy quét ----
-let chain = Promise.resolve(); // mỗi tiến trình quét lần lượt từng hồ sơ (bản xem trước + whisper đều nặng)
+// ---- jalankan quét ----
+let chain = Promise.resolve(); // mỗi proses quét lần lượt từng hồ sơ (pratinjau + whisper đều nặng)
 
-/** Bắt đầu (hoặc chạy tiếp) quét. Trả Promise chạy nền; lỗi ghi vào long.json. */
+/** Bắt đầu (hoặc jalankan tiếp) quét. Trả Promise jalankan nền; galat tulis vào long.json. */
 export function runLongScan(id, { log = () => {} } = {}) {
   const L0 = readLong(id);
-  if (!L0) throw httpErr(404, 'không thấy hồ sơ ' + id);
-  if (RUNNING.includes(L0.status) && L0.status !== 'queued' && pidAlive(L0.pid)) throw httpErr(409, 'hồ sơ này đang chạy');
-  writeLong(id, { status: 'queued', pid: process.pid, error: null, note: 'chờ lượt' });
+  if (!L0) throw httpErr(404, 'profil tidak ditemukan ' + id);
+  if (RUNNING.includes(L0.status) && L0.status !== 'queued' && pidAlive(L0.pid)) throw httpErr(409, 'hồ sơ này sedang berjalan');
+  writeLong(id, { status: 'queued', pid: process.pid, error: null, note: 'tunggu lượt' });
   const p = chain.then(() => scanIn(id, log));
   chain = p.catch(() => {});
   return p;
@@ -250,7 +250,7 @@ async function scanIn(id, log0) {
     let L = readLong(id);
     // S0 tải YouTube
     if (L.source.url && !L.stages.download?.done) {
-      set('downloading', 'download', 0, 'đọc thông tin video');
+      set('downloading', 'download', 0, 'baca thông tin video');
       const t = Date.now();
       const r = await downloadYouTube(L.source.url, dir, { signal: ac.signal, log, onProgress: (p) => set('downloading', 'download', p.pct, p.total ? `${(p.bytes / 1e6).toFixed(0)}/${(p.total / 1e6).toFixed(0)} MB` : '') });
       const info = await probeLong(r.file);
@@ -262,44 +262,44 @@ async function scanIn(id, log0) {
       L = readLong(id);
     }
     if (!fs.existsSync(L.source.file)) throw new Error('không còn file nguồn ' + L.source.file);
-    if (quickSig(L.source.file) !== L.source.sig) throw new Error('file nguồn đã đổi so với lúc nhập: tạo hồ sơ mới');
+    if (quickSig(L.source.file) !== L.source.sig) throw new Error('file nguồn đã đổi so với lúc impor: buat hồ sơ baru');
     // S2
     if (!L.stages.preview?.done || !fs.existsSync(path.join(dir, 'preview.mp4'))) {
-      set('scanning', 'preview', 0, 'bản xem trước 540p');
+      set('scanning', 'preview', 0, 'pratinjau 540p');
       const t = Date.now();
-      const r = await makePreview(L, { signal: ac.signal, log, onPct: (p) => set('scanning', 'preview', p, 'bản xem trước 540p') });
+      const r = await makePreview(L, { signal: ac.signal, log, onPct: (p) => set('scanning', 'preview', p, 'pratinjau 540p') });
       const sec = +((Date.now() - t) / 1000).toFixed(1);
       stage(id, 'preview', { done: true, seconds: sec, encoder: r.encoder, bytes: r.bytes });
-      log(`bản xem trước: ${sec} s (${r.encoder === 'gpu' ? 'NVENC' : 'libx264'}, ${(r.bytes / 1e6).toFixed(0)} MB) cho ${(L.source.duration / 60).toFixed(1)} phút`);
+      log(`pratinjau: ${sec} s (${r.encoder === 'gpu' ? 'NVENC' : 'libx264'}, ${(r.bytes / 1e6).toFixed(0)} MB) cho ${(L.source.duration / 60).toFixed(1)} menit`);
       L = readLong(id);
     }
     // S3 ∥ S4
     const pcm = path.join(dir, 'audio.pcm');
     const jobs = [];
-    // 2 việc song song: 1 việc hỏng thì dừng việc kia (huỷ riêng của bước này, khác nút Dừng của người dùng)
+    // 2 việc song song: 1 việc hỏng thì hentikan việc kia (huỷ riêng của langkah này, khác nút Dừng của pengguna)
     const sub = new AbortController();
     const onStop = () => sub.abort();
     ac.signal.addEventListener('abort', onStop, { once: true });
     if (!L.stages.transcribe?.done) {
-      if (!fs.existsSync(pcm)) throw new Error('thiếu audio.pcm (bản xem trước dở): xoá hồ sơ rồi nhập lại');
+      if (!fs.existsSync(pcm)) throw new Error('kurang audio.pcm (pratinjau dở): hapus hồ sơ rồi impor lại');
       jobs.push((async () => {
-        set('scanning', 'transcribe', 0, editLockHolder() ? 'chờ edit khác dựng xong (dùng chung GPU)' : 'nạp model chép lời');
+        set('scanning', 'transcribe', 0, editLockHolder() ? 'tunggu edit khác dựng xong (pakai chung GPU)' : 'nạp model chép lời');
         await withLock(`long-${id}`, async () => {
           const t = Date.now();
           const r = await runLumedit(['scan-words', pcm, '--out-dir', path.join(dir, 'words'), '--lang', L.params.lang], {
             signal: sub.signal,
             onProgress: (p) => {
               if (p.step === 'words') { stage(id, 'transcribe', { blocks: p.total, blocksDone: p.done }); set('scanning', 'transcribe', Math.round((p.done / p.total) * 100), `khối ${p.done}/${p.total}`); }
-              else if (p.step === 'lang' && p.lang) { writeLong(id, { lang: { want: L.params.lang, detected: p.lang, prob: p.prob } }); log(`ngôn ngữ: ${p.lang} (${p.prob})`); }
-              else set('scanning', 'transcribe', 0, p.step === 'lang' ? 'nhận ngôn ngữ' : 'nạp model chép lời');
+              else if (p.step === 'lang' && p.lang) { writeLong(id, { lang: { want: L.params.lang, detected: p.lang, prob: p.prob } }); log(`bahasa: ${p.lang} (${p.prob})`); }
+              else set('scanning', 'transcribe', 0, p.step === 'lang' ? 'nhận bahasa' : 'nạp model chép lời');
             },
           });
-          if (sub.signal.aborted) throw new Error('đã huỷ');
-          if (!r.ok) throw new Error('chép lời lỗi: ' + String(r.error).split(/\r?\n/).pop());
+          if (sub.signal.aborted) throw new Error('dibatalkan');
+          if (!r.ok) throw new Error('chép lời galat: ' + String(r.error).split(/\r?\n/).pop());
           const sec = +((Date.now() - t) / 1000).toFixed(1);
           stage(id, 'transcribe', { done: true, seconds: sec, blocks: r.result.blocks, blocksDone: r.result.blocks, device: r.result.device, words: r.result.words, whisper: r.result.seconds });
           if (L.params.lang !== 'auto') writeLong(id, { lang: { want: L.params.lang, detected: r.result.lang, prob: null } });
-          log(`chép lời: ${sec} s, ${r.result.words} chữ, ${r.result.blocks} khối, ${r.result.device}`);
+          log(`chép lời: ${sec} s, ${r.result.words} teks, ${r.result.blocks} khối, ${r.result.device}`);
         });
       })());
     }
@@ -309,8 +309,8 @@ async function scanIn(id, log0) {
         const r = await runLumedit(['scan-visual', path.join(dir, 'preview.mp4'), '--out', path.join(dir, 'visual.json')], {
           signal: sub.signal, onProgress: (p) => { if (p.step === 'visual') stage(id, 'visual', { pct: p.pct }); },
         });
-        if (sub.signal.aborted) throw new Error('đã huỷ');
-        if (!r.ok) throw new Error('quét hình lỗi: ' + String(r.error).split(/\r?\n/).pop());
+        if (sub.signal.aborted) throw new Error('dibatalkan');
+        if (!r.ok) throw new Error('quét hình galat: ' + String(r.error).split(/\r?\n/).pop());
         const sec = +((Date.now() - t) / 1000).toFixed(1);
         stage(id, 'visual', { done: true, seconds: sec, pct: 100, faceFrames: r.result.faceFrames, frames: r.result.frames, shots: r.result.shots });
         log(`quét hình: ${sec} s, ${r.result.frames} khung, có mặt ${r.result.faceFrames}, ${r.result.shots} cảnh cắt`);
@@ -325,25 +325,25 @@ async function scanIn(id, log0) {
       const tr = buildTranscript(id);
       stage(id, 'transcribe', { merged: true, sentences: tr.sentences.length });
       fs.rmSync(pcm, { force: true }); // tiếng thô chỉ cần cho chép lời
-      log(`lời chép: ${tr.words.length} chữ, ${tr.sentences.length} câu`);
+      log(`lời chép: ${tr.words.length} teks, ${tr.sentences.length} câu`);
     }
     // S5
-    set('selecting', 'select', 0, 'chọn đoạn hay');
+    set('selecting', 'select', 0, 'pilih đoạn hay');
     await selectIn(id, { signal: ac.signal, log });
     L = readLong(id);
     writeLong(id, { status: 'ready', stage: null, pct: 100, note: '' });
     if (L.params.auto > 0) {
-      log(`tự dựng ${L.params.auto} đoạn điểm cao nhất`);
+      log(`tự dựng ${L.params.auto} đoạn điểm tertinggi`);
       active.delete(id);
       let b;
-      try { b = buildReels(id, { top: L.params.auto }, { log: log0 }); } catch (e) { log('không tự dựng được: ' + e.message); return; } // quét đã xong: hồ sơ vẫn ở "chờ duyệt"
+      try { b = buildReels(id, { top: L.params.auto }, { log: log0 }); } catch (e) { log('không tự dựng được: ' + e.message); return; } // quét telah selesalah: hồ sơ vẫn ở "tunggu duyệt"
       return await b.done;
     }
   } catch (e) {
     const L = readLong(id);
     const cancelled = ac.signal.aborted;
-    log((cancelled ? 'DỪNG: ' : 'LỖI: ') + e.message);
-    writeLong(id, cancelled ? { status: 'interrupted', note: 'đã dừng — bấm Chạy tiếp', error: null } : { status: 'error', error: e.message, note: '', stage: L?.stage || null });
+    log((cancelled ? 'DỪNG: ' : 'GALAT: ') + e.message);
+    writeLong(id, cancelled ? { status: 'interrupted', note: 'đã hentikan — klik Chạy tiếp', error: null } : { status: 'error', error: e.message, note: '', stage: L?.stage || null });
   } finally { if (active.get(id)?.ac === ac) active.delete(id); }
 }
 
@@ -351,9 +351,9 @@ async function scanIn(id, log0) {
 export function buildTranscript(id) {
   const dir = longDir(id); const wd = path.join(dir, 'words');
   const parts = fs.readdirSync(wd).filter((f) => /^part-\d{3}\.json$/.test(f)).map((f) => readJson(path.join(wd, f))).filter(Boolean);
-  if (!parts.length) throw new Error('chưa có lời chép');
+  if (!parts.length) throw new Error('belum ada lời chép');
   const words = mergeParts(parts);
-  if (words.length < 20) throw new Error(`clip gần như không có lời nói (${words.length} chữ): cần tiếng nói để tìm đoạn hay`);
+  if (words.length < 20) throw new Error(`clip gần như tidak ada lời nói (${words.length} teks): cần tiếng nói để cari đoạn hay`);
   const sentences = toSentences(words);
   const L = readLong(id);
   const tr = { version: 1, lang: parts[0].lang, model: parts[0].model, duration: L.source.duration, words, sentences };
@@ -361,7 +361,7 @@ export function buildTranscript(id) {
   return tr;
 }
 
-// ---- S5: chọn ứng viên ----
+// ---- S5: pilih ứng viên ----
 const transcriptOf = (id) => readJson(path.join(longDir(id), 'transcript.json'));
 const visualOf = (id) => readJson(path.join(longDir(id), 'visual.json'));
 const sha = (x) => crypto.createHash('sha1').update(JSON.stringify(x)).digest('hex').slice(0, 12);
@@ -372,37 +372,37 @@ async function pool(items, n, fn) {
   return out;
 }
 
-/** Chọn (lại) ứng viên: map từng khúc (≤ 3 song song, có cache), khử trùng, rank. Giữ ứng viên đã dựng/đã sửa/thêm tay. */
+/** Chọn (lại) ứng viên: map từng khúc (≤ 3 song song, có cache), khử duplikat, rank. Giữ ứng viên đã dựng/đã ubah/tambah tay. */
 async function selectIn(id, { signal, log, instruction = '', count = null, minSec = null, maxSec = null } = {}) {
   const dir = longDir(id); const L = readLong(id);
   const tr = transcriptOf(id); const vis = visualOf(id);
-  if (!tr) throw new Error('chưa có lời chép');
+  if (!tr) throw new Error('belum ada lời chép');
   const P = { ...L.params, ...(count ? { count } : {}), ...(minSec ? { minSec } : {}), ...(maxSec ? { maxSec } : {}) };
   const lang = L.lang?.detected || tr.lang || 'vi';
-  let style = null; try { style = loadStyle(P.style); } catch { /* kiểu đã xoá */ }
+  let style = null; try { style = loadStyle(P.style); } catch { /* kiểu telah dihapus */ }
   const content = [P.content, instruction].filter(Boolean).join('\n');
   const chunks = chunkSentences(tr.sentences);
   const perChunk = Math.max(3, Math.min(6, Math.ceil((P.count * 1.6) / chunks.length)));
   const engine = textEngine();
-  if (!engine) throw new Error('Chưa cấu hình AI: mở "Kiểm tra máy" để dán khoá, hoặc cài Claude Code (lệnh claude)');
+  if (!engine) throw new Error('Belum dikonfigurasi AI: buka "Pemeriksaan mesin" để dán khoá, hoặc pasang Claude Code (lệnh claude)');
   const usage = { calls: 0, inputTokens: 0, outputTokens: 0, costUSD: 0, costKnown: true, seconds: 0 };
   const add = (r) => { usage.calls++; usage.inputTokens += r.usage.inputTokens; usage.outputTokens += r.usage.outputTokens; if (r.costUSD == null) usage.costKnown = false; else usage.costUSD += r.costUSD; usage.used = r.engine; if (r.fallback && !usage.fallback) { usage.fallback = true; writeLong(id, { llmFallback: new Date().toISOString() }); } };
-  const key = sha(['v2', P.minSec, P.maxSec, perChunk, content, P.style, lang, chunks.length]); // v2: luật độ dài thật + từ nối
+  const key = sha(['v2', P.minSec, P.maxSec, perChunk, content, P.style, lang, chunks.length]); // v2: luật panjang thật + từ hubungkan
   fs.mkdirSync(path.join(dir, 'llm'), { recursive: true });
   const t0 = Date.now(); let done = 0;
   writeLong(id, { llmFallback: null });
-  log(`chọn đoạn: ${tr.sentences.length} câu, ${chunks.length} khúc, tối đa ${perChunk}/khúc, AI ${engine}`);
+  log(`pilih đoạn: ${tr.sentences.length} câu, ${chunks.length} khúc, maksimal ${perChunk}/khúc, AI ${engine}`);
   const maps = await pool(chunks, 3, async (chunk) => {
     const f = path.join(dir, 'llm', `map-${String(chunk.k).padStart(2, '0')}.json`);
     const cached = readJson(f);
     if (cached?.key === key) { done++; return cached.clean; }
     let text = ''; let prev = null;
     for (let round = 1; round <= 2; round++) {
-      if (signal?.aborted) throw new Error('đã huỷ');
+      if (signal?.aborted) throw new Error('dibatalkan');
       const r = await callText(buildMapPrompt({ sents: tr.sentences, chunk, chunks: chunks.length, lang, minSec: P.minSec, maxSec: P.maxSec, perChunk, style, content, names: P.names, errors: prev?.errors, previous: prev ? text.slice(0, 3000) : '' }), { log: (m) => { if (/khoá API/.test(m)) log(m); } });
       add(r); text = r.text;
       let checked;
-      try { checked = checkMap(parseProposal(text), { sents: tr.sentences, words: tr.words, chunk, minSec: P.minSec, maxSec: P.maxSec, perChunk }); } catch (e) { checked = { errors: [`không đọc được JSON: ${e.message}`], clean: [] }; }
+      try { checked = checkMap(parseProposal(text), { sents: tr.sentences, words: tr.words, chunk, minSec: P.minSec, maxSec: P.maxSec, perChunk }); } catch (e) { checked = { errors: [`không baca được JSON: ${e.message}`], clean: [] }; }
       prev = checked;
       if (!checked.errors.length) break;
       log(`  khúc ${chunk.k + 1} vòng ${round}: ${checked.errors.slice(0, 3).join('; ')}`);
@@ -412,7 +412,7 @@ async function selectIn(id, { signal, log, instruction = '', count = null, minSe
     writeLong(id, { pct: Math.round((done / chunks.length) * 80), note: `khúc ${done}/${chunks.length}` });
     return prev.clean;
   });
-  // ứng viên mới: bắt mép theo chữ + id tạm
+  // ứng viên baru: bắt mép theo teks + id tạm
   const old = readJson(candFile(id), { items: [] });
   const keep = (old.items || []).filter((c) => c.reel?.editId || c.edited || c.origin === 'manual');
   let n = Math.max(0, ...(old.items || []).map((c) => Number(String(c.id).slice(1)) || 0));
@@ -421,7 +421,7 @@ async function selectIn(id, { signal, log, instruction = '', count = null, minSe
     return { ...m, ...ed, id: `c${String(++n).padStart(2, '0')}`, hook: tr.sentences[m.hookSent]?.text || '', origin: 'llm' };
   });
   let items = dedupe([...keep.map((c) => ({ ...c, pre: (c.pre ?? finalScore(c)) + 1000 })), ...fresh]).map((c) => (c.pre > 1000 ? { ...c, pre: c.pre - 1000 } : c));
-  // rank (1 lượt): ứng viên mới tốt nhất ≤ 40
+  // rank (1 lượt): ứng viên baru tốt nhất ≤ 40
   const toRank = items.filter((c) => c.origin === 'llm').sort((a, b) => b.pre - a.pre).slice(0, 40);
   let ranked = [];
   if (toRank.length >= 2) {
@@ -433,10 +433,10 @@ async function selectIn(id, { signal, log, instruction = '', count = null, minSe
     else {
       let text = ''; let prev = null;
       for (let round = 1; round <= 2; round++) {
-        if (signal?.aborted) throw new Error('đã huỷ');
+        if (signal?.aborted) throw new Error('dibatalkan');
         const r = await callText(buildRankPrompt({ cands: toRank, sents: tr.sentences, lang, count: P.count, content, errors: prev?.errors, previous: prev ? text.slice(0, 3000) : '' }), { log: (m) => { if (/khoá API/.test(m)) log(m); } });
         add(r); text = r.text;
-        try { prev = checkRank(parseProposal(text), toRank); } catch (e) { prev = { errors: [`không đọc được JSON: ${e.message}`], ranked: [] }; }
+        try { prev = checkRank(parseProposal(text), toRank); } catch (e) { prev = { errors: [`không baca được JSON: ${e.message}`], ranked: [] }; }
         if (!prev.errors.length) break;
         log(`  xếp hạng vòng ${round}: ${prev.errors.slice(0, 3).join('; ')}`);
       }
@@ -450,7 +450,7 @@ async function selectIn(id, { signal, log, instruction = '', count = null, minSe
     if (!r || c.origin !== 'llm') return c;
     return { ...c, score: r.score ?? c.pre, title: r.title || c.title, why: r.why || c.why, dupOf: r.dupOf || null };
   });
-  // hạng: theo điểm cuối (rank), hoà thì theo thứ tự LLM xếp
+  // hạng: theo điểm cuối (rank), hoà thì theo urutan LLM xếp
   const sorted = [...items].sort((a, b) => finalScore(b) - finalScore(a) || (byId.get(a.id)?.order ?? 99) - (byId.get(b.id)?.order ?? 99));
   sorted.forEach((c, i) => { c.rank = i + 1; });
   // cách xử lý + ảnh nhỏ
@@ -466,7 +466,7 @@ async function selectIn(id, { signal, log, instruction = '', count = null, minSe
   await thumbs(id, items);
   usage.seconds = +((Date.now() - t0) / 1000).toFixed(1);
   const cur = { calls: usage.calls, inputTokens: usage.inputTokens, outputTokens: usage.outputTokens, costUSD: usage.costKnown ? +usage.costUSD.toFixed(4) : null };
-  const used = usage.used || old.params?.engine || engine; // engine THẬT đã chạy (khoá API hỏng → 'cli')
+  const used = usage.used || old.params?.engine || engine; // engine THẬT đã jalankan (khoá API hỏng → 'cli')
   const doc = {
     version: 1, long: id, params: { minSec: P.minSec, maxSec: P.maxSec, count: P.count, lang, engine: used, model: process.env.LONG_MODEL || null, instruction },
     usage: { ...cur, seconds: usage.seconds, engine: used, ...(usage.fallback ? { fallback: 'api-rejected' } : {}) },
@@ -475,11 +475,11 @@ async function selectIn(id, { signal, log, instruction = '', count = null, minSe
   };
   writeAtomic(candFile(id), doc);
   stage(id, 'select', { done: true, seconds: usage.seconds, calls: usage.calls, inputTokens: usage.inputTokens, outputTokens: usage.outputTokens, chunks: chunks.length, candidates: items.length });
-  log(`chọn đoạn: ${items.length} ứng viên (${usage.calls} lượt AI, vào ${usage.inputTokens} / ra ${usage.outputTokens} token${doc.usage.costUSD != null ? `, $${doc.usage.costUSD}` : ''}) trong ${usage.seconds} s`);
+  log(`pilih đoạn: ${items.length} ứng viên (${usage.calls} lượt AI, vào ${usage.inputTokens} / ra ${usage.outputTokens} token${doc.usage.costUSD != null ? `, $${doc.usage.costUSD}` : ''}) trong ${usage.seconds} s`);
   return doc;
 }
 
-/** Cộng dồn chi phí AI qua các lần "Tìm thêm" (chỉ lấy calls/token/$; $ không rõ ở 1 lần → tổng không rõ). */
+/** Cộng dồn chi phí AI qua các lần "Tìm tambah" (chỉ lấy calls/token/$; $ tidak diketahui ở 1 lần → total tidak diketahui). */
 export function sumUsage(prev, cur) {
   if (!prev) return { ...cur };
   const n = (x) => (Number.isFinite(x) ? x : 0);
@@ -498,24 +498,24 @@ async function thumbs(id, items) {
   });
 }
 
-/** "Tìm thêm"/chọn lại không quét lại: {count?, minSec?, maxSec?, instruction?}. Chạy nền; trả Promise. */
+/** "Tìm tambah"/pilih lại không quét lại: {count?, minSec?, maxSec?, instruction?}. Chạy nền; kembalikan Promise. */
 export function findCandidates(id, body = {}, { log = () => {} } = {}) {
   const L = readLong(id);
-  if (!L) throw httpErr(404, 'không thấy hồ sơ');
-  if (RUNNING.includes(L.status) && pidAlive(L.pid)) throw httpErr(409, 'hồ sơ đang chạy, chờ xong');
+  if (!L) throw httpErr(404, 'profil tidak ditemukan');
+  if (RUNNING.includes(L.status) && pidAlive(L.pid)) throw httpErr(409, 'hồ sơ sedang berjalan, tunggu xong');
   if (!L.stages?.transcribe?.done || !fs.existsSync(path.join(longDir(id), 'transcript.json'))) throw httpErr(409, 'chưa quét xong');
   const P = parseLongParams({ ...L.params, ...pick(body, ['count', 'minSec', 'maxSec']) });
   const instruction = String(body.instruction || '').slice(0, 1000);
-  writeLong(id, { status: 'selecting', stage: 'select', pct: 0, note: 'chọn đoạn hay', pid: process.pid, error: null });
+  writeLong(id, { status: 'selecting', stage: 'select', pct: 0, note: 'pilih đoạn hay', pid: process.pid, error: null });
   const ac = new AbortController(); active.set(id, { ac, kind: 'select' });
   return selectIn(id, { signal: ac.signal, log: (s) => { logLine(id, s); log(s); }, instruction, count: P.count, minSec: P.minSec, maxSec: P.maxSec })
     .then((doc) => { writeLong(id, { status: 'ready', stage: null, pct: 100, note: '', params: { ...L.params, count: P.count, minSec: P.minSec, maxSec: P.maxSec } }); return doc; })
-    .catch((e) => { logLine(id, 'LỖI chọn đoạn: ' + e.message); writeLong(id, { status: ac.signal.aborted ? 'ready' : 'error', error: ac.signal.aborted ? null : e.message, stage: null }); })
+    .catch((e) => { logLine(id, 'GALAT pilih đoạn: ' + e.message); writeLong(id, { status: ac.signal.aborted ? 'ready' : 'error', error: ac.signal.aborted ? null : e.message, stage: null }); })
     .finally(() => { if (active.get(id)?.ac === ac) active.delete(id); });
 }
 const pick = (o, keys) => Object.fromEntries(keys.filter((k) => o[k] !== undefined && o[k] !== null && o[k] !== '').map((k) => [k, o[k]]));
 
-// ---- sửa ứng viên ----
+// ---- ubah ứng viên ----
 function warningsOf(c, P) {
   const w = [];
   if (c.edges.in.tight) w.push('tightIn');
@@ -527,10 +527,10 @@ function warningsOf(c, P) {
 }
 function refit(id, c, fromW, toW) {
   const tr = transcriptOf(id); const L = readLong(id);
-  if (fromW < 0 || toW >= tr.words.length || fromW > toW) throw httpErr(400, 'điểm vào/ra không hợp lệ');
+  if (fromW < 0 || toW >= tr.words.length || fromW > toW) throw httpErr(400, 'điểm vào/ra tidak valid');
   const ed = snapEdges({ fromW, toW }, tr.words, tr.sentences, tr.duration);
-  if (ed.end - ed.start < 3) throw httpErr(400, 'đoạn quá ngắn (dưới 3 giây)');
-  if (ed.end - ed.start > 180) throw httpErr(400, 'đoạn quá dài (trên 3 phút)');
+  if (ed.end - ed.start < 3) throw httpErr(400, 'đoạn terlalu pendek (dưới 3 detik)');
+  if (ed.end - ed.start > 180) throw httpErr(400, 'đoạn terlalu panjang (trên 3 menit)');
   const vis = visualOf(id);
   Object.assign(c, ed);
   c.hook = tr.sentences[ed.sent[0]]?.text || c.hook;
@@ -539,16 +539,16 @@ function refit(id, c, fromW, toW) {
   c.edited = true;
 }
 
-/** PATCH 1 ứng viên: {start?, end?, sent?:[a,b], nudge?:{in?, out?: ±1 chữ}, picked?, style?, title?, override?}. */
+/** PATCH 1 ứng viên: {start?, end?, sent?:[a,b], nudge?:{in?, out?: ±1 teks}, picked?, style?, title?, override?}. */
 export function patchCandidate(id, cid, body = {}) {
   return lockCand(id, () => patchIn(id, cid, body));
 }
 const busySelecting = (L) => ['queued', 'downloading', 'scanning', 'selecting'].includes(L.status) && pidAlive(L.pid);
 async function patchIn(id, cid, body) {
   const L = readLong(id);
-  if (!L) throw httpErr(404, 'không thấy hồ sơ');
-  if (!CID_RE.test(String(cid))) throw httpErr(400, 'mã ứng viên không hợp lệ');
-  if (busySelecting(L)) throw httpErr(409, 'đang quét/chọn đoạn, chờ xong rồi sửa');
+  if (!L) throw httpErr(404, 'profil tidak ditemukan');
+  if (!CID_RE.test(String(cid))) throw httpErr(400, 'mã ứng viên tidak valid');
+  if (busySelecting(L)) throw httpErr(409, 'đang quét/pilih đoạn, tunggu xong rồi ubah');
   const doc = readJson(candFile(id));
   const c = doc?.items?.find((x) => x.id === cid);
   if (!c) throw httpErr(404, 'không thấy ứng viên ' + cid);
@@ -562,26 +562,26 @@ async function patchIn(id, cid, body) {
     refit(id, c, c.words[0] + di, c.words[1] + dout);
   } else if (body.start !== undefined || body.end !== undefined) {
     const s = body.start !== undefined ? Number(body.start) : c.start; const e = body.end !== undefined ? Number(body.end) : c.end;
-    if (!Number.isFinite(s) || !Number.isFinite(e) || s < 0 || e > tr.duration + 1 || e <= s) throw httpErr(400, 'start/end không hợp lệ');
+    if (!Number.isFinite(s) || !Number.isFinite(e) || s < 0 || e > tr.duration + 1 || e <= s) throw httpErr(400, 'start/end tidak valid');
     refit(id, c, wordAtStart(tr.words, s), wordAtEnd(tr.words, e));
   }
   if (body.picked !== undefined) c.picked = !!body.picked;
   if (body.style !== undefined) {
-    if (body.style !== null && !listStyles().includes(String(body.style))) throw httpErr(400, `không có kiểu edit "${body.style}"`);
+    if (body.style !== null && !listStyles().includes(String(body.style))) throw httpErr(400, `tidak ada gaya edit "${body.style}"`);
     c.style = body.style === null || body.style === L.params.style ? null : String(body.style);
   }
   if (body.title !== undefined) c.title = String(body.title).replace(/[\u0000-\u001f\u007f]/g, ' ').trim().slice(0, 80);
   if (body.override && typeof body.override === 'object') {
     const o = { ...(c.override || {}) };
     for (const [k, v] of Object.entries(body.override)) {
-      if (!Object.hasOwn(TREAT_VALUES, k)) throw httpErr(400, `không có trường xử lý "${String(k).slice(0, 40)}"`);
+      if (!Object.hasOwn(TREAT_VALUES, k)) throw httpErr(400, `tidak ada trường xử lý "${String(k).slice(0, 40)}"`);
       if (v === null || v === 'auto') delete o[k];
       else if (TREAT_VALUES[k].includes(v)) o[k] = v;
-      else throw httpErr(400, `${k} = "${String(v).slice(0, 40)}" không hợp lệ`);
+      else throw httpErr(400, `${k} = "${String(v).slice(0, 40)}" tidak valid`);
     }
     c.override = o;
   }
-  // ghi vào bản MỚI NHẤT: chỉ thay các trường người dùng sửa, giữ reel (đang dựng có thể vừa đổi trạng thái)
+  // tulis vào bản MỚI NHẤT: chỉ thay các trường pengguna ubah, giữ reel (đang dựng dapat vừa đổi status)
   const FIELDS = ['words', 'sent', 'start', 'end', 'seconds', 'speechSeconds', 'edges', 'hook', 'visual', 'treat', 'edited', 'picked', 'style', 'title', 'override'];
   const fresh = updCand(id, (d) => { const x = d?.items?.find((y) => y.id === cid); if (!x) return null; for (const k of FIELDS) if (c[k] !== undefined) x[k] = c[k]; return { ...x }; });
   if (!fresh) throw httpErr(404, 'không thấy ứng viên ' + cid);
@@ -594,11 +594,11 @@ async function patchIn(id, cid, body) {
 export function addCandidate(id, body = {}) { return lockCand(id, () => addIn(id, body)); }
 async function addIn(id, body) {
   const L = readLong(id);
-  if (!L) throw httpErr(404, 'không thấy hồ sơ');
-  if (busySelecting(L)) throw httpErr(409, 'đang quét/chọn đoạn, chờ xong rồi thêm');
+  if (!L) throw httpErr(404, 'profil tidak ditemukan');
+  if (busySelecting(L)) throw httpErr(409, 'đang quét/pilih đoạn, tunggu xong rồi tambah');
   const doc = readJson(candFile(id));
-  if (!doc) throw httpErr(409, 'chưa chọn đoạn xong');
-  if (doc.items.length >= 80) throw httpErr(409, 'đã có 80 đoạn, xoá bớt trước');
+  if (!doc) throw httpErr(409, 'chưa pilih đoạn xong');
+  if (doc.items.length >= 80) throw httpErr(409, 'sudah ada 80 đoạn, hapus bớt trước');
   const tr = transcriptOf(id);
   const n = Math.max(0, ...doc.items.map((c) => Number(String(c.id).slice(1)) || 0)) + 1;
   const c = { id: `c${String(n).padStart(2, '0')}`, origin: 'manual', title: '', why: '', topic: '', scores: null, pre: null, score: null, rank: doc.items.length + 1, picked: true, style: null, override: {}, reel: { editId: null, status: null }, overlaps: [] };
@@ -608,11 +608,11 @@ async function addIn(id, body) {
     refit(id, c, tr.sentences[a].from, tr.sentences[b].to);
   } else {
     const s = Number(body.start); const e = Number(body.end);
-    if (!Number.isFinite(s) || !Number.isFinite(e) || s < 0 || e <= s || e > tr.duration + 1) throw httpErr(400, 'cần {start, end} giây hoặc {sent: [a, b]}');
+    if (!Number.isFinite(s) || !Number.isFinite(e) || s < 0 || e <= s || e > tr.duration + 1) throw httpErr(400, 'cần {start, end} detik hoặc {sent: [a, b]}');
     refit(id, c, wordAtStart(tr.words, s), wordAtEnd(tr.words, e));
   }
   c.title = String(body.title || '').replace(/[\u0000-\u001f\u007f]/g, ' ').trim().slice(0, 80) || tr.sentences[c.sent[0]].text.slice(0, 60);
-  // id + thêm vào bản mới nhất (đồng bộ)
+  // id + tambah vào versi baru nhất (đồng bộ)
   updCand(id, (d) => {
     const m = Math.max(0, ...d.items.map((x) => Number(String(x.id).slice(1)) || 0)) + 1;
     c.id = `c${String(m).padStart(2, '0')}`; c.rank = d.items.length + 1;
@@ -622,23 +622,23 @@ async function addIn(id, body) {
   return { candidate: decorate(id, c, L), warnings: warningsOf(c, L.params) };
 }
 
-/** Xoá 1 ứng viên tay (ứng viên của AI thì bỏ chọn thay vì xoá). */
+/** Xoá 1 ứng viên tay (ứng viên của AI thì bỏ pilih thay vì hapus). */
 export function removeCandidate(id, cid) {
   const L = readLong(id);
-  if (!L) throw httpErr(404, 'không thấy hồ sơ');
-  if (busySelecting(L)) throw httpErr(409, 'đang quét/chọn đoạn, chờ xong rồi xoá');
+  if (!L) throw httpErr(404, 'profil tidak ditemukan');
+  if (busySelecting(L)) throw httpErr(409, 'đang quét/pilih đoạn, tunggu xong rồi hapus');
   return updCand(id, (doc) => {
     const i = doc?.items?.findIndex((x) => x.id === cid) ?? -1;
     if (i < 0) throw httpErr(404, 'không thấy ứng viên');
-    if (doc.items[i].origin !== 'manual') throw httpErr(409, 'chỉ xoá được đoạn tự thêm; đoạn AI chọn thì bỏ chọn');
-    if (doc.items[i].reel?.status && !['done', 'error'].includes(doc.items[i].reel.status)) throw httpErr(409, 'đoạn này đang chờ/đang dựng');
+    if (doc.items[i].origin !== 'manual') throw httpErr(409, 'chỉ hapus được đoạn tự tambah; đoạn AI pilih thì bỏ pilih');
+    if (doc.items[i].reel?.status && !['done', 'error'].includes(doc.items[i].reel.status)) throw httpErr(409, 'đoạn này menunggu/đang dựng');
     doc.items.splice(i, 1);
     return true;
   });
 }
 
 // ---- S6: dựng ----
-/** Cắt file nguồn ngắn (đệm 1 s, cạnh ngắn ≤ 1080 — proxy của edit cũng 1080, không mất gì) cho 1 ứng viên. */
+/** Cắt file nguồn pendek (đệm 1 s, cạnh pendek ≤ 1080 — proxy của edit lamang 1080, không mất gì) cho 1 ứng viên. */
 async function cutSource(L, c, dst, { log, signal }) {
   const src = L.source;
   const s0 = Math.max(0, c.start - PAD);
@@ -649,16 +649,16 @@ async function cutSource(L, c, dst, { log, signal }) {
     const r = await ffmpegProgress(['-y', '-ss', s0.toFixed(3), '-i', src.file, '-t', (s1 - s0).toFixed(3), '-map', '0:v:0', '-map', '0:a:0', '-vf', vf.join(','),
       ...videoArgs(kind, { quality: 14, speed: 'fast' }), '-pix_fmt', 'yuv420p', '-color_primaries', 'bt709', '-color_trc', 'bt709', '-colorspace', 'bt709',
       '-c:a', 'aac', '-b:a', '256k', '-movflags', '+faststart', dst], { durationS: s1 - s0, signal });
-    if (r.code !== 0) throw new Error('cắt nguồn lỗi: ' + r.err.trim().split(/\r?\n/).slice(-3).join(' | '));
+    if (r.code !== 0) throw new Error('cắt nguồn galat: ' + r.err.trim().split(/\r?\n/).slice(-3).join(' | '));
   };
   const enc = await pickEncoder();
-  try { await go(enc.kind); } catch (e) { if (enc.kind !== 'gpu') throw e; log(`  NVENC lỗi, cắt lại bằng libx264`); await go('cpu'); }
-  // vài chữ đầu/cuối theo lời chép clip dài: reel chép lại sẽ khớp mép theo nội dung (long-treat.mjs alignRange)
+  try { await go(enc.kind); } catch (e) { if (enc.kind !== 'gpu') throw e; log(`  NVENC galat, cắt lại bằng libx264`); await go('cpu'); }
+  // vài teks đầu/cuối theo lời chép clip panjang: reel chép lại sẽ khớp mép theo konten (long-treat.mjs alignRange)
   const tw = transcriptOf(L.id)?.words || [];
   const head = Array.isArray(c.words) ? tw.slice(c.words[0], c.words[0] + 3).map((w) => w.w) : [];
   const tail = Array.isArray(c.words) ? tw.slice(Math.max(c.words[0], c.words[1] - 2), c.words[1] + 1).map((w) => w.w) : [];
   let start = +(c.start - s0).toFixed(3); let end = +(c.end - s0).toFixed(3);
-  // mép theo tiếng thật của file vừa cắt: whisper hay báo chữ đầu muộn → giữa khoảng hở theo mốc chữ có thể lẹm âm đầu
+  // mép theo tiếng thật của file vừa cắt: whisper hay báo teks đầu muộn → giữa khoảng hở theo mốc teks dapat lẹm âm đầu
   if (Array.isArray(c.words) && tw[c.words[0]] && tw[c.words[1]]) {
     try {
       const pcm = await pcmOf(dst, signal);
@@ -666,11 +666,11 @@ async function cutSource(L, c, dst, { log, signal }) {
       const r = refineEdges(frameLevels(pcm), 0.02, { start, end, ws: a.s - s0, we: b.e - s0, lo: prev ? prev.e - s0 : 0, hi: next ? next.s - s0 : s1 - s0 });
       if (r.start !== start || r.end !== end) log(`  mép theo tiếng: ${start.toFixed(2)}→${r.start.toFixed(2)} s, ${end.toFixed(2)}→${r.end.toFixed(2)} s`);
       start = r.start; end = r.end;
-    } catch (e) { if (signal?.aborted) throw e; log(`  không đo được tiếng ở mép (${e.message}), giữ mép theo chữ`); }
+    } catch (e) { if (signal?.aborted) throw e; log(`  không đo được tiếng ở mép (${e.message}), giữ mép theo teks`); }
   }
   return { keepRange: { start, end, head, tail }, offset: s0 };
 }
-/** Tiếng mono 16 kHz s16le của 1 file ngắn (reel nguồn ≤ ~3 phút → ≤ 6 MB). */
+/** Tiếng mono 16 kHz s16le của 1 file pendek (reel nguồn ≤ ~3 menit → ≤ 6 MB). */
 function pcmOf(file, signal) {
   return new Promise((resolve, reject) => {
     const p = spawn('ffmpeg', ['-hide_banner', '-v', 'error', '-i', file, '-map', '0:a:0', '-ac', '1', '-ar', '16000', '-f', 's16le', '-'], { stdio: ['ignore', 'pipe', 'pipe'], windowsHide: true });
@@ -679,7 +679,7 @@ function pcmOf(file, signal) {
     signal?.addEventListener('abort', stop, { once: true });
     p.stdout.on('data', (d) => ch.push(d)); p.stderr.on('data', (d) => { err = (err + d).slice(-2000); });
     p.on('error', reject);
-    p.on('close', (code) => { signal?.removeEventListener('abort', stop); if (code === 0) resolve(Buffer.concat(ch)); else reject(new Error(err.trim().split(/\r?\n/).pop() || 'ffmpeg lỗi')); });
+    p.on('close', (code) => { signal?.removeEventListener('abort', stop); if (code === 0) resolve(Buffer.concat(ch)); else reject(new Error(err.trim().split(/\r?\n/).pop() || 'ffmpeg galat')); });
   });
 }
 
@@ -688,17 +688,17 @@ function setReel(id, cid, patch) {
 }
 
 /**
- * Xếp hàng dựng. body: {ids?: [cid], top?: N, style?, ratio?}. Không có ids/top → các đoạn đang chọn (picked).
- * Kiểm đầu vào ngay (throw → REST 4xx); trả {queue, done: Promise}.
+ * Xếp hàng dựng. body: {ids?: [cid], top?: N, style?, ratio?}. Tidak ada ids/top → các đoạn đang pilih (picked).
+ * Kiểm đầu vào ngay (throw → REST 4xx); kembalikan {queue, done: Promise}.
  */
 export function buildReels(id, body = {}, { log: log0 = () => {} } = {}) {
   const L = readLong(id);
-  if (!L) throw httpErr(404, 'không thấy hồ sơ');
+  if (!L) throw httpErr(404, 'profil tidak ditemukan');
   const busy = pidAlive(L.pid) && (L.pid !== process.pid || active.has(id));
-  if (L.status === 'building' && busy) throw httpErr(409, 'đang dựng, chờ xong hoặc bấm Dừng');
+  if (L.status === 'building' && busy) throw httpErr(409, 'đang dựng, tunggu xong hoặc klik Dừng');
   if (['queued', 'downloading', 'scanning', 'selecting'].includes(L.status) && busy) throw httpErr(409, 'chưa quét xong');
   const doc = readJson(candFile(id));
-  if (!doc?.items?.length) throw httpErr(409, 'chưa có ứng viên');
+  if (!doc?.items?.length) throw httpErr(409, 'belum ada ứng viên');
   let list;
   if (Array.isArray(body.ids) && body.ids.length) {
     if (body.ids.some((x) => !CID_RE.test(String(x)) || !doc.items.find((c) => c.id === x))) throw httpErr(400, 'có mã ứng viên không tồn tại');
@@ -706,17 +706,17 @@ export function buildReels(id, body = {}, { log: log0 = () => {} } = {}) {
   } else if (body.top !== undefined) {
     const n = Number(body.top);
     if (!Number.isInteger(n) || n < 1 || n > 40) throw httpErr(400, 'top phải là số nguyên 1–40');
-    // mỗi ý 1 reel: bỏ đoạn cùng ý với đoạn hạng cao hơn đã có/đã dựng
+    // mỗi ý 1 reel: bỏ đoạn cùng ý với đoạn hạng cao hơn sudah ada/đã dựng
     const built = doc.items.filter((c) => c.reel?.status === 'done');
     list = pickTop([...built, ...doc.items.filter((c) => c.reel?.status !== 'done')].sort((a, b) => a.rank - b.rank), n + built.length)
       .filter((c) => c.reel?.status !== 'done').slice(0, n).map((c) => c.id);
   } else list = doc.items.filter((c) => c.picked && c.reel?.status !== 'done').map((c) => c.id);
-  if (body.style !== undefined && body.style !== null && !listStyles().includes(String(body.style))) throw httpErr(400, `không có kiểu edit "${body.style}"`);
+  if (body.style !== undefined && body.style !== null && !listStyles().includes(String(body.style))) throw httpErr(400, `tidak ada gaya edit "${body.style}"`);
   let ratio = null; if (body.ratio) { try { ratio = normRatio(body.ratio); } catch (e) { throw httpErr(400, e.message); } }
-  // tiếp tục: giữ hàng cũ chưa xong
+  // tiếp tục: giữ hàng lama belum selesalah
   const prevQ = (L.status === 'interrupted' || L.status === 'error') && !body.ids && body.top === undefined ? (L.build?.queue || []) : [];
   const queue = [...new Set([...prevQ, ...list])];
-  if (!queue.length) throw httpErr(400, 'không có đoạn nào để dựng (chọn ít nhất 1 đoạn)');
+  if (!queue.length) throw httpErr(400, 'tidak ada đoạn nào để dựng (pilih ít nhất 1 đoạn)');
   if (!fs.existsSync(L.source.file)) throw httpErr(409, 'không còn file nguồn ' + L.source.file);
   const need = queue.length * 0.4e9 + 2e9; const free = freeBytes(path.join(ROOT, 'edits'));
   if (free < need) throw httpErr(507, `ổ đĩa còn ${(free / 1e9).toFixed(1)} GB, cần ≥ ${(need / 1e9).toFixed(1)} GB để dựng ${queue.length} reel`);
@@ -729,7 +729,7 @@ export function buildReels(id, body = {}, { log: log0 = () => {} } = {}) {
     try {
       for (const cid of queue) {
         const cur = readLong(id);
-        if (cur.build?.cancel || ac.signal.aborted) { log('dừng theo yêu cầu (sau reel vừa xong)'); break; }
+        if (cur.build?.cancel || ac.signal.aborted) { log('hentikan theo permintaan (sau reel vừa xong)'); break; }
         const doc2 = readJson(candFile(id)); const c = doc2.items.find((x) => x.id === cid);
         if (!c) continue;
         writeLong(id, { build: { ...cur.build, current: cid }, note: `${okList.length + bad.length + 1}/${queue.length}` });
@@ -742,7 +742,7 @@ export function buildReels(id, body = {}, { log: log0 = () => {} } = {}) {
           const cut = await cutSource(cur, c, src, { log, signal: ac.signal });
           const tCut = +((Date.now() - t) / 1000).toFixed(1);
           const treat = effectiveTreat(c.treat, c.override);
-          const style = c.style || body.style || cur.params.style; // kiểu riêng của đoạn > kiểu chung lần dựng > kiểu lúc nhập
+          const style = c.style || body.style || cur.params.style; // kiểu riêng của đoạn > kiểu chung lần dựng > kiểu lúc impor
           const title = c.title || hms(c.start);
           await createEdit({
             id: editId, video: src, style, ratio: ratio || cur.params.ratio, content: cur.params.content, names: cur.params.names,
@@ -753,17 +753,17 @@ export function buildReels(id, body = {}, { log: log0 = () => {} } = {}) {
           log(`reel ${cid} (${hms(c.start)}–${hms(c.end)}, ${style}): cắt nguồn ${tCut} s → edit ${editId}`);
           const r = await runEditJob(editId);
           const sec = +((Date.now() - t) / 1000).toFixed(1);
-          if (!r.ok) throw new Error(r.error || 'dựng lỗi');
+          if (!r.ok) throw new Error(r.error || 'dựng galat');
           setReel(id, cid, { status: 'done', editId, seconds: sec, cutSeconds: tCut, out: path.join(editDir(editId), 'out.mp4') });
           okList.push(cid);
           log(`reel ${cid} xong: ${sec} s (cắt ${tCut} s + dựng ${(sec - tCut).toFixed(1)} s) → ${path.join(editDir(editId), 'out.mp4')}`);
         } catch (e) {
           bad.push(cid);
           const kept = !!readEditJob(editId);
-          // chưa kịp tạo edit (cắt nguồn lỗi/huỷ) → xoá thư mục edits/<id> mồ côi (chỉ chứa source.mp4 vừa cắt)
-          if (!kept) { try { fs.rmSync(editDir(editId), { recursive: true, force: true }); } catch { /* bỏ qua */ } }
+          // chưa kịp buat edit (cắt nguồn galat/huỷ) → hapus folder edits/<id> mồ côi (chỉ chứa source.mp4 vừa cắt)
+          if (!kept) { try { fs.rmSync(editDir(editId), { recursive: true, force: true }); } catch { /* lewati */ } }
           setReel(id, cid, { status: 'error', error: e.message, editId: kept ? editId : null });
-          log(`reel ${cid} lỗi: ${e.message}`);
+          log(`reel ${cid} galat: ${e.message}`);
         }
         const now = readLong(id);
         writeLong(id, { pct: Math.round(((okList.length + bad.length) / queue.length) * 100), build: { ...now.build, current: null, done: okList, failed: bad } });
@@ -775,7 +775,7 @@ export function buildReels(id, body = {}, { log: log0 = () => {} } = {}) {
       for (const cid of rest) setReel(id, cid, { status: null });
       const result = buildResult(okList.length, bad.length);
       const status = rest.length && !cancelled ? 'interrupted' : result === 'failed' ? 'error' : 'done';
-      writeLong(id, { status, stage: null, note: cancelled ? 'đã dừng' : '', error: status === 'error' ? `cả ${bad.length} reel đều lỗi` : null,
+      writeLong(id, { status, stage: null, note: cancelled ? 'đã hentikan' : '', error: status === 'error' ? `cả ${bad.length} reel đều galat` : null,
         build: { ...now.build, queue: rest, current: null, done: okList, failed: bad, result, seconds: +((Date.now() - t0) / 1000).toFixed(1) } });
       if (active.get(id)?.ac === ac) active.delete(id);
     }
@@ -784,25 +784,25 @@ export function buildReels(id, body = {}, { log: log0 = () => {} } = {}) {
   return { queue, done };
 }
 
-/** Kết quả 1 lần dựng: done (mọi reel xong) | partial (có reel lỗi) | failed (không reel nào xong, có lỗi) | none. */
+/** Kết quả 1 lần dựng: done (mọi reel xong) | partial (có reel galat) | failed (không reel nào xong, có galat) | none. */
 export function buildResult(ok, failed) { return failed ? (ok ? 'partial' : 'failed') : ok ? 'done' : 'none'; }
 
-/** Dừng: đang tải/quét/chọn → dừng ngay (tiến trình con bị tắt, chạy tiếp được); đang dựng → dừng SAU reel đang chạy. */
+/** Dừng: đang tải/quét/pilih → hentikan ngay (proses con bị matikan, jalankan tiếp được); đang dựng → hentikan SAU reel sedang berjalan. */
 export function cancelLong(id) {
   const L = readLong(id);
-  if (!L) throw httpErr(404, 'không thấy hồ sơ');
+  if (!L) throw httpErr(404, 'profil tidak ditemukan');
   const a = active.get(id);
-  if (L.status === 'building') { writeLong(id, { build: { ...L.build, cancel: true }, note: 'sẽ dừng sau reel đang dựng' }); return { stopping: 'after-current' }; }
+  if (L.status === 'building') { writeLong(id, { build: { ...L.build, cancel: true }, note: 'sẽ hentikan sau reel đang dựng' }); return { stopping: 'after-current' }; }
   if (a) { a.ac.abort(); return { stopping: 'now' }; }
-  if (RUNNING.includes(L.status)) { writeLong(id, { status: 'interrupted', note: 'đã dừng' }); return { stopping: 'now' }; }
+  if (RUNNING.includes(L.status)) { writeLong(id, { status: 'interrupted', note: 'đã hentikan' }); return { stopping: 'now' }; }
   return { stopping: null };
 }
 
-/** Chạy tiếp sau khi bị ngắt: quét dở → quét tiếp (bỏ bước/khối đã xong); dựng dở → dựng tiếp hàng cũ. */
+/** Chạy tiếp setelah bị ngắt: quét dở → quét tiếp (bỏ langkah/khối telah selesalah); dựng dở → dựng tiếp hàng lama. */
 export function resumeLong(id, { log = () => {} } = {}) {
   const L = readLong(id);
-  if (!L) throw httpErr(404, 'không thấy hồ sơ');
-  if (RUNNING.includes(L.status) && pidAlive(L.pid)) throw httpErr(409, 'hồ sơ đang chạy');
+  if (!L) throw httpErr(404, 'profil tidak ditemukan');
+  if (RUNNING.includes(L.status) && pidAlive(L.pid)) throw httpErr(409, 'hồ sơ sedang berjalan');
   if (!L.stages?.select?.done) { runLongScan(id, { log }).catch(() => {}); return { resumed: 'scan' }; }
   if (L.build?.queue?.length) { const b = buildReels(id, {}, { log }); b.done.catch(() => {}); return { resumed: 'build', queue: b.queue }; }
   writeLong(id, { status: 'ready', note: '', error: null });
@@ -811,19 +811,19 @@ export function resumeLong(id, { log = () => {} } = {}) {
 
 export function deleteLong(id) {
   const L = readLong(id);
-  if (!L) throw httpErr(404, 'không thấy hồ sơ');
-  if (RUNNING.includes(L.status) && pidAlive(L.pid)) throw httpErr(409, 'hồ sơ đang chạy: bấm Dừng trước');
+  if (!L) throw httpErr(404, 'profil tidak ditemukan');
+  if (RUNNING.includes(L.status) && pidAlive(L.pid)) throw httpErr(409, 'hồ sơ sedang berjalan: klik Dừng trước');
   const dir = longDir(id);
-  if (path.dirname(dir) !== LONGS) throw new Error('đường dẫn lạ');
+  if (path.dirname(dir) !== LONGS) throw new Error('path lạ');
   fs.rmSync(dir, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });
   return true;
 }
 
-/** Xoá bản xem trước (lấy lại chỗ sau khi dựng xong; mất khả năng duyệt thêm). */
+/** Xoá pratinjau (lấy lại chỗ setelah dựng xong; mất khả năng duyệt tambah). */
 export function dropPreview(id) {
   const L = readLong(id);
-  if (!L) throw httpErr(404, 'không thấy hồ sơ');
-  if (RUNNING.includes(L.status) && pidAlive(L.pid)) throw httpErr(409, 'hồ sơ đang chạy');
+  if (!L) throw httpErr(404, 'profil tidak ditemukan');
+  if (RUNNING.includes(L.status) && pidAlive(L.pid)) throw httpErr(409, 'hồ sơ sedang berjalan');
   const f = path.join(longDir(id), 'preview.mp4');
   const n = fs.existsSync(f) ? fs.statSync(f).size : 0;
   fs.rmSync(f, { force: true });
@@ -831,7 +831,7 @@ export function dropPreview(id) {
   return { freedBytes: n };
 }
 
-// ---- xem ----
+// ---- lihat ----
 function decorate(id, c, L) {
   const stamp = (f) => { try { return Math.round(fs.statSync(f).mtimeMs); } catch { return 0; } };
   const th = path.join(longDir(id), 'thumbs', `${c.id}.jpg`);
@@ -844,7 +844,7 @@ function decorate(id, c, L) {
   return out;
 }
 
-/** Hồ sơ đầy đủ cho UI/MCP: trạng thái, tiến độ từng bước, ứng viên (kèm trạng thái reel). */
+/** Hồ sơ lengkap cho UI/MCP: status, tiến độ từng langkah, ứng viên (kèm status reel). */
 export function longView(id, { withLog = true } = {}) {
   const L = readLong(id);
   if (!L) return null;
@@ -856,7 +856,7 @@ export function longView(id, { withLog = true } = {}) {
   return v;
 }
 
-/** Câu lời chép trong [from, to] giây (màn duyệt: dải câu quanh đoạn, thêm đoạn tay). */
+/** Câu lời chép trong [from, to] detik (màn duyệt: dải câu quanh đoạn, tambah đoạn tay). */
 export function transcriptRange(id, from = 0, to = 120) {
   const tr = transcriptOf(id); if (!tr) return null;
   const a = Math.max(0, Number(from) || 0); const b = Math.min(tr.duration, Math.max(a, Number(to) || a + 120), a + 900);
@@ -871,5 +871,5 @@ export function listLongs(limit = 50) {
   });
 }
 
-/** Server khởi động: hồ sơ đang chạy của tiến trình đã chết → interrupted (readLong tự làm). */
+/** Server khởi động: hồ sơ sedang berjalan của proses đã chết → interrupted (readLong tự làm). */
 export function markStaleLongs() { listLongs(500); }

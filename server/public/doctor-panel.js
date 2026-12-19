@@ -1,65 +1,65 @@
-// "Kiểm tra máy" + thẻ "Làm video đầu tiên".
-// - Nút "Kiểm tra máy" trên thanh trên (chấm xanh/đỏ), mở hộp liệt kê từng mục: Đạt / Thiếu (bắt buộc) / Tuỳ chọn,
-//   1 câu giải thích, cách sửa (lệnh copy được, link, hoặc ô nhập khoá Anthropic).
-// - Tự mở khi lần đầu vào app mà thiếu mục bắt buộc (nhớ theo bộ mục thiếu, đóng rồi thì không tự mở lại cho cùng bộ đó).
-// - Đủ mục bắt buộc mà chưa có video nào → thẻ "Làm video đầu tiên" trên danh sách video: 1 nút là dựng.
-// API: /api/doctor, /api/doctor/key, /api/doctor/key/test (server/doctor.mjs). Chuỗi từ server chỉ vào textContent.
+// "Pemeriksaan sistem" + kartu "Buat video pertama".
+// - Tombol "Pemeriksaan sistem" di bilah atas (titik hijau/merah), membuka dialog daftar tiap item: Siap / Kurang (wajib) / Opsional,
+//   1 kalimat penjelasan, cara perbaikan (perintah salin, tautan, atau kolom input kunci Anthropic).
+// - Otomatis terbuka saat pertama kali masuk aplikasi jika ada item wajib yang kurang (mengingat set item yang kurang, jika ditutup tidak otomatis terbuka lagi untuk set yang sama).
+// - Item wajib lengkap tapi belum ada video → kartu "Buat video pertama" di daftar video: 1 tombol untuk merender.
+// API: /api/doctor, /api/doctor/key, /api/doctor/key/test (server/doctor.mjs). String dari server mengarah ke textContent.
 (() => {
   const I = window.I18N;
   I.extend({
-    'dr.btn': 'Kiểm tra máy',
-    'dr.title': 'Kiểm tra máy',
-    'dr.refresh': 'Kiểm lại',
-    'dr.close': 'Đóng',
-    'dr.loading': 'Đang kiểm máy…',
-    'dr.loadErr': 'Không gọi được LumReels. Tải lại trang, hoặc mở lại app.',
-    'dr.sumOk': 'Máy đủ để dựng video.',
-    'dr.sumMissing': (v) => `Còn ${v.n} mục bắt buộc chưa đạt. Sửa theo hướng dẫn bên dưới rồi bấm Kiểm lại.`,
-    'dr.req': 'Bắt buộc',
-    'dr.opt': 'Tuỳ chọn',
-    'dr.st.ok': 'Đạt', 'dr.st.missing': 'Thiếu', 'dr.st.warn': 'Lưu ý', 'dr.st.off': 'Tuỳ chọn', 'dr.st.bad': 'Sai khoá',
-    'dr.copy': 'Chép', 'dr.copied': 'Đã chép', 'dr.copyAria': 'Chép lệnh: {cmd}',
-    'dr.open': 'Mở trang tải',
-    'dr.runWin': 'Chạy trong PowerShell rồi mở lại app:',
-    'dr.runNix': 'Chạy trong Terminal rồi mở lại app:',
-    'dr.src.app': 'nhập trong app', 'dr.src.env': 'biến môi trường', 'dr.src.dotenv': 'file .env',
-    'dr.node.n': 'Node.js', 'dr.node.ok': 'Chạy LumReels. Cần bản {min} trở lên.', 'dr.node.missing': 'Bản đang dùng cũ quá, cần {min} trở lên. Cài bản LTS rồi mở lại app.',
-    'dr.ffmpeg.n': 'ffmpeg', 'dr.ffmpeg.ok': 'Ghép hình, nhạc và giọng thành MP4.', 'dr.ffmpeg.missing': 'Thiếu ffmpeg thì không xuất được MP4. Cài xong, tắt app rồi mở lại.',
-    'dr.chrome.n': 'Google Chrome', 'dr.chrome.ok': 'Mở cảnh trong Chrome ẩn để chụp từng khung hình.', 'dr.chrome.missing': 'Thiếu Chrome thì không dựng được khung hình. Cài Chrome, hoặc đặt biến CHROME_PATH.', 'dr.chrome.warn': 'Đang dùng Microsoft Edge thay Chrome. Thường vẫn chạy; khung hình lỗi thì cài Chrome.',
-    'dr.disk.n': 'Ổ đĩa trống', 'dr.disk.ok': 'Mỗi video cần khoảng 50–300 MB.', 'dr.disk.warn': 'Còn ít chỗ. Video dài có thể hết chỗ giữa chừng.', 'dr.disk.missing': 'Dưới {min} GB: dọn bớt file hoặc xoá video cũ trước khi dựng.',
-    'dr.ai.n': 'AI dựng cảnh', 'dr.ai.ok.api': 'Dùng khoá Anthropic để viết cảnh.', 'dr.ai.ok.claude': 'Dùng Claude Code trên máy để viết cảnh.',
-    'dr.ai.none': 'Cần một trong hai: khoá Anthropic (dán ở mục dưới) hoặc Claude Code đã đăng nhập.',
-    'dr.ai.key_invalid': 'Khoá Anthropic bị từ chối và chưa có Claude Code đăng nhập. Dán khoá mới ở mục dưới.',
-    'dr.ai.claude_logged_out': 'Claude Code chưa đăng nhập. Chạy lệnh dưới, hoặc dán khoá Anthropic.',
-    'dr.ai.claude_unknown': 'Chưa rõ Claude Code đã đăng nhập chưa (bản cũ hoặc lệnh kiểm lỗi). Chạy lệnh dưới để đăng nhập, hoặc dán khoá Anthropic.',
-    'dr.apikey.n': 'Khoá Anthropic API', 'dr.apikey.off': 'Trả theo lượt dùng, dựng nhanh nhất. Không có khoá thì dùng Claude Code.',
-    'dr.apikey.ok': 'Khoá {hint} hợp lệ ({src}).', 'dr.apikey.bad': 'Khoá {hint} ({src}) bị từ chối: sai, hết hạn hoặc đã thu hồi.', 'dr.apikey.warn': 'Chưa kiểm được khoá {hint} ({src}): mất mạng hoặc máy chủ bận.',
-    'dr.claude.n': 'Claude Code', 'dr.claude.off': 'Dùng gói Claude Pro/Max thay khoá API. Cài xong chạy claude auth login.', 'dr.claude.ok': 'Đã cài, đã đăng nhập.', 'dr.claude.okNoAuth': 'Đã cài.', 'dr.claude.warn': 'Đã cài nhưng chưa đăng nhập.', 'dr.claude.unknown': 'Đã cài, chưa rõ đã đăng nhập chưa. Chạy lệnh dưới để chắc chắn.',
-    'dr.apikey.unsafe': 'Khoá {hint} hợp lệ nhưng file khoá CHƯA được khoá quyền: tài khoản khác trên máy có thể đọc được. Xoá khoá trong app và dùng biến môi trường, hoặc tự chỉnh quyền file ~/.lumreels/credentials.json.',
-    'dr.key.unsafe': ' Lưu ý: không khoá được quyền file khoá, tài khoản khác trên máy có thể đọc được.',
-    'dr.key.shape': 'Khoá không đúng dạng: dán nguyên khoá bắt đầu bằng sk-ant-, không có dấu cách.',
-    'dr.voice.n': 'Giọng đọc', 'dr.voice.ok': 'Có giọng đọc chạy trên máy ({list}).', 'dr.voice.warn': 'Chỉ có edge-tts (cần mạng). Cài VieNeu để đọc tiếng Việt ngay trên máy.', 'dr.voice.off': 'Chưa có giọng đọc. Video vẫn có nhạc và tiếng động.',
-    'dr.git.n': 'Git', 'dr.git.ok': 'Để app tự cập nhật bản mới.', 'dr.git.off': 'Không có Git thì app không tự cập nhật được.',
-    'dr.ollama.n': 'Ollama', 'dr.ollama.ok': 'Đang chạy. Dành cho chế độ dựng không cần Claude (sắp có).', 'dr.ollama.warn': 'Đã cài nhưng chưa chạy.', 'dr.ollama.off': 'Chưa cần. Dành cho chế độ dựng không cần Claude (sắp có).',
-    'dr.key.label': 'Dán khoá Anthropic', 'dr.key.ph': 'sk-ant-…', 'dr.key.save': 'Lưu và kiểm tra', 'dr.key.test': 'Kiểm tra khoá đang dùng', 'dr.key.remove': 'Xoá khoá trong app',
-    'dr.key.where': 'Lấy khoá ở console.anthropic.com',
-    'dr.key.note': 'Khoá chỉ lưu trên máy này (~/.lumreels/credentials.json, chỉ tài khoản của bạn đọc được) và chỉ gửi tới Anthropic. Khoá nhập ở đây được ưu tiên hơn khoá trong biến môi trường hoặc .env.',
-    'dr.key.checking': 'Đang kiểm…', 'dr.key.empty': 'Dán khoá vào ô trước đã.',
-    'dr.key.valid': 'Khoá {hint} hợp lệ, đã lưu.', 'dr.key.validTest': 'Khoá {hint} hợp lệ.',
-    'dr.key.invalid': 'Khoá {hint} bị từ chối (401): sai hoặc đã thu hồi. Kiểm tra lại rồi dán lại.',
-    'dr.key.forbidden': 'Khoá {hint} không có quyền (403). Kiểm tra quyền của khoá trên console.anthropic.com.',
-    'dr.key.rate_limited': 'Khoá {hint} đúng nhưng đang bị giới hạn lượt gọi (429). Vẫn dùng được, thử lại sau ít phút.',
-    'dr.key.network': 'Không kết nối được Anthropic. Khoá {hint} đã lưu, kiểm lại khi có mạng.',
-    'dr.key.server': 'Máy chủ Anthropic đang lỗi. Khoá {hint} đã lưu, kiểm lại sau.',
-    'dr.key.unknown': 'Chưa rõ kết quả (mã {status}).', 'dr.key.missing': 'Chưa có khoá nào.',
-    'dr.key.removed': 'Đã xoá khoá trong app.', 'dr.key.nowUsing': ' Đang dùng khoá {hint} từ {src}.',
-    'dr.first': 'Làm video đầu tiên', 'dr.done': 'Xong',
-    'fv.badge': 'Bắt đầu ở đây', 'fv.h': 'Làm video đầu tiên',
-    'fv.sub': 'Một nút bấm: mẫu nhẹ, nội dung có sẵn, video dọc {n} giây. Khoảng 3–6 phút là xong.',
-    'fv.tplName': 'Bảng terminal xanh lãi kép', 'fv.tpl': 'Mẫu {id} · {name}', 'fv.ratio': 'Dọc 9:16', 'fv.dur': '{n} giây',
-    'fv.contentH': 'Nội dung mẫu', 'fv.go': 'Dựng video đầu tiên', 'fv.edit': 'Sửa nội dung trước', 'fv.sending': 'Đang gửi…',
-    'fv.started': 'Đã bắt đầu dựng. Video hiện ở danh sách bên dưới, khoảng 3–6 phút nữa xong.',
-    'fv.err': 'Chưa dựng được: {msg}', 'fv.hide': 'Ẩn thẻ này',
+    'dr.btn': 'Pemeriksaan sistem',
+    'dr.title': 'Pemeriksaan sistem',
+    'dr.refresh': 'Periksa ulang',
+    'dr.close': 'Tutup',
+    'dr.loading': 'Memeriksa sistem…',
+    'dr.loadErr': 'Tidak dapat menghubungi LumReels. Muat ulang halaman atau buka kembali aplikasi.',
+    'dr.sumOk': 'Sistem siap untuk membuat video.',
+    'dr.sumMissing': (v) => `Masih ada ${v.n} item wajib yang belum siap. Ikuti petunjuk di bawah lalu klik Periksa ulang.`,
+    'dr.req': 'Wajib',
+    'dr.opt': 'Opsional',
+    'dr.st.ok': 'Siap', 'dr.st.missing': 'Kurang', 'dr.st.warn': 'Periksa', 'dr.st.off': 'Opsional', 'dr.st.bad': 'Kunci Salah',
+    'dr.copy': 'Salin', 'dr.copied': 'Disalin', 'dr.copyAria': 'Salin perintah: {cmd}',
+    'dr.open': 'Buka halaman unduh',
+    'dr.runWin': 'Jalankan di PowerShell lalu buka kembali aplikasi:',
+    'dr.runNix': 'Jalankan di Terminal lalu buka kembali aplikasi:',
+    'dr.src.app': 'diatur di aplikasi', 'dr.src.env': 'variabel lingkungan', 'dr.src.dotenv': 'file .env',
+    'dr.node.n': 'Node.js', 'dr.node.ok': 'Menjalankan LumReels. Membutuhkan versi {min} atau lebih baru.', 'dr.node.missing': 'Versi terlalu lama, LumReels butuh {min} atau lebih baru. Pasang versi LTS lalu buka kembali aplikasi.',
+    'dr.ffmpeg.n': 'ffmpeg', 'dr.ffmpeg.ok': 'Menggabungkan gambar, musik, dan suara menjadi MP4.', 'dr.ffmpeg.missing': 'Tanpa ffmpeg, ekspor MP4 tidak dapat dilakukan. Pasang lalu tutup dan buka kembali aplikasi.',
+    'dr.chrome.n': 'Google Chrome', 'dr.chrome.ok': 'Membuka setiap adegan di Chrome tersembunyi untuk mengambil setiap bingkai.', 'dr.chrome.missing': 'Tanpa Chrome, bingkai tidak dapat dirender. Pasang Chrome atau atur CHROME_PATH.', 'dr.chrome.warn': 'Menggunakan Microsoft Edge alih-alih Chrome. Biasanya tetap berjalan; jika bingkai bermasalah, pasang Chrome.',
+    'dr.disk.n': 'Ruang disk kosong', 'dr.disk.ok': 'Setiap video membutuhkan sekitar 50–300 MB.', 'dr.disk.warn': 'Penyimpanan hampir penuh. Video berdurasi panjang dapat kehabisan ruang di tengah jalan.', 'dr.disk.missing': 'Di bawah {min} GB: bersihkan beberapa file atau hapus video lama sebelum membuat.',
+    'dr.ai.n': 'Penulis adegan AI', 'dr.ai.ok.api': 'Menggunakan kunci Anthropic Anda untuk menulis adegan.', 'dr.ai.ok.claude': 'Menggunakan Claude Code di komputer ini untuk menulis adegan.',
+    'dr.ai.none': 'Anda memerlukan salah satu dari ini: kunci Anthropic (tempel di bawah) atau masuk ke Claude Code.',
+    'dr.ai.key_invalid': 'Kunci Anthropic ditolak dan Claude Code belum masuk. Tempel kunci baru di bawah.',
+    'dr.ai.claude_logged_out': 'Claude Code belum masuk. Jalankan perintah di bawah, atau tempel kunci Anthropic.',
+    'dr.ai.claude_unknown': 'Belum pasti apakah Claude Code sudah masuk (versi lama atau pemeriksaan gagal). Jalankan perintah di bawah untuk masuk, atau tempel kunci Anthropic.',
+    'dr.apikey.n': 'Kunci API Anthropic', 'dr.apikey.off': 'Bayar per pemakaian, proses tercepat. Tanpa kunci, Claude Code akan digunakan.',
+    'dr.apikey.ok': 'Kunci {hint} valid ({src}).', 'dr.apikey.bad': 'Kunci {hint} ({src}) ditolak: salah, kedaluwarsa, atau telah dicabut.', 'dr.apikey.warn': 'Tidak dapat memeriksa kunci {hint} ({src}): offline atau server sibuk.',
+    'dr.claude.n': 'Claude Code', 'dr.claude.off': 'Gunakan langganan Claude Pro/Max alih-alih kunci API. Setelah memasang, jalankan claude auth login.', 'dr.claude.ok': 'Terpasang dan sudah masuk.', 'dr.claude.okNoAuth': 'Terpasang.', 'dr.claude.warn': 'Terpasang tapi belum masuk.', 'dr.claude.unknown': 'Terpasang; status masuk tidak diketahui. Jalankan perintah di bawah untuk memastikan.',
+    'dr.apikey.unsafe': 'Kunci {hint} valid tetapi file kunci TIDAK dapat dikunci hak aksesnya: akun lain di komputer ini dapat membacanya. Hapus kunci dari aplikasi dan gunakan variabel lingkungan, atau perbaiki sendiri izin file ~/.lumreels/credentials.json.',
+    'dr.key.unsafe': ' Peringatan: file kunci tidak dapat dikunci; akun lain di komputer ini dapat membacanya.',
+    'dr.key.shape': 'Format kunci tidak sesuai: tempel seluruh kunci yang dimulai dengan sk-ant-, tanpa spasi.',
+    'dr.voice.n': 'Pengisi suara', 'dr.voice.ok': 'Suara lokal tersedia ({list}).', 'dr.voice.warn': 'Hanya edge-tts (membutuhkan internet). Pasang VieNeu untuk suara bahasa Indonesia secara offline.', 'dr.voice.off': 'Belum ada suara. Video tetap mendapatkan musik dan efek suara.',
+    'dr.git.n': 'Git', 'dr.git.ok': 'Memungkinkan aplikasi memperbarui dirinya sendiri.', 'dr.git.off': 'Tanpa Git, aplikasi tidak dapat memperbarui dirinya sendiri.',
+    'dr.ollama.n': 'Ollama', 'dr.ollama.ok': 'Berjalan. Untuk mode pembuatan tanpa Claude (sebentar lagi).', 'dr.ollama.warn': 'Terpasang tapi belum berjalan.', 'dr.ollama.off': 'Belum diperlukan. Untuk mode pembuatan tanpa Claude (sebentar lagi).',
+    'dr.key.label': 'Tempel kunci Anthropic Anda', 'dr.key.ph': 'sk-ant-…', 'dr.key.save': 'Simpan dan periksa', 'dr.key.test': 'Periksa kunci saat ini', 'dr.key.remove': 'Hapus kunci dari aplikasi',
+    'dr.key.where': 'Dapatkan kunci di console.anthropic.com',
+    'dr.key.note': 'Kunci disimpan di komputer ini (~/.lumreels/credentials.json, hanya dapat dibaca oleh akun Anda) dan hanya dikirim ke Anthropic. Kunci yang dimasukkan di sini diprioritaskan di atas variabel lingkungan atau .env.',
+    'dr.key.checking': 'Memeriksa…', 'dr.key.empty': 'Tempel kunci ke dalam kolom terlebih dahulu.',
+    'dr.key.valid': 'Kunci {hint} valid dan tersimpan.', 'dr.key.validTest': 'Kunci {hint} valid.',
+    'dr.key.invalid': 'Kunci {hint} ditolak (401): salah atau dicabut. Periksa kembali lalu tempel lagi.',
+    'dr.key.forbidden': 'Kunci {hint} tidak memiliki izin (403). Periksa izin kunci di console.anthropic.com.',
+    'dr.key.rate_limited': 'Kunci {hint} benar tetapi batasan panggilan terlampaui saat ini (429). Masih dapat digunakan, coba lagi dalam beberapa menit.',
+    'dr.key.network': 'Tidak dapat terhubung ke Anthropic. Kunci {hint} tersimpan, periksa kembali saat online.',
+    'dr.key.server': 'Server Anthropic mengalami gangguan. Kunci {hint} tersimpan, periksa kembali nanti.',
+    'dr.key.unknown': 'Hasil tidak jelas (kode {status}).', 'dr.key.missing': 'Belum ada kunci.',
+    'dr.key.removed': 'Kunci dihapus dari aplikasi.', 'dr.key.nowUsing': ' Sekarang menggunakan kunci {hint} dari {src}.',
+    'dr.first': 'Buat video pertama', 'dr.done': 'Selesalah',
+    'fv.badge': 'Mulai dari sini', 'fv.h': 'Buat video pertama',
+    'fv.sub': 'Sekali klik: templat ringan, teks siap pakai, video vertikal {n} detik. Selesalah dalam sekitar 3–6 menit.',
+    'fv.tplName': 'Papan terminal hijau bunga majemuk', 'fv.tpl': 'Templat {id} · {name}', 'fv.ratio': 'Vertikal 9:16', 'fv.dur': '{n} detik',
+    'fv.contentH': 'Contoh teks', 'fv.go': 'Buat video pertama saya', 'fv.edit': 'Ubah teks terlebih dahulu', 'fv.sending': 'Mengirim…',
+    'fv.started': 'Mulai membuat. Video akan muncul di daftar di bawah dalam waktu sekitar 3–6 menit.',
+    'fv.err': 'Gagal memulai: {msg}', 'fv.hide': 'Sembunyikan kartu ini',
   }, {
     'dr.btn': 'System check',
     'dr.title': 'System check',
@@ -92,7 +92,61 @@
     'dr.apikey.unsafe': 'Key {hint} is valid but the key file could NOT be locked down: other accounts on this computer may read it. Remove the key from the app and use an environment variable, or fix the permissions of ~/.lumreels/credentials.json yourself.',
     'dr.key.unsafe': ' Warning: the key file could not be locked down; other accounts on this computer may read it.',
     'dr.key.shape': 'That does not look like a key: paste the whole key starting with sk-ant-, no spaces.',
-    'dr.voice.n': 'Voice-over', 'dr.voice.ok': 'Local voices available ({list}).', 'dr.voice.warn': 'Only edge-tts (needs internet). Install VieNeu for offline Vietnamese voices.', 'dr.voice.off': 'No voices yet. Videos still get music and sound effects.',
+    'dr.voice.n': 'Voice-over', 'dr.voice.ok': 'Local voices available ({list}).', 'dr.voice.warn': 'Only edge-tts (needs internet). Install VieNeu for offline Indonesian voices.', 'dr.voice.off': 'No voices yet. Videos still get music and sound effects.',
+    'dr.git.n': 'Git', 'dr.git.ok': 'Lets the app update itself.', 'dr.git.off': 'Without Git the app cannot update itself.',
+    'dr.ollama.n': 'Ollama', 'dr.ollama.ok': 'Running. For the upcoming no-Claude build mode.', 'dr.ollama.warn': 'Installed but not running.', 'dr.ollama.off': 'Not needed yet. For the upcoming no-Claude build mode.',
+    'dr.key.label': 'Paste your Anthropic key', 'dr.key.ph': 'sk-ant-…', 'dr.key.save': 'Save and check', 'dr.key.test': 'Check current key', 'dr.key.remove': 'Remove key from app',
+    'dr.key.where': 'Get a key at console.anthropic.com',
+    'dr.key.note': 'Kunci disimpan di komputer ini (~/.lumreels/credentials.json, hanya dapat dibaca oleh akun Anda) dan hanya dikirim ke Anthropic. Kunci yang dimasukkan di sini diprioritaskan di atas variabel lingkungan atau .env.',
+    'dr.key.checking': 'Memeriksa…', 'dr.key.empty': 'Tempel kunci ke dalam kolom terlebih dahulu.',
+    'dr.key.valid': 'Khoá {hint} hợp lệ, telah disimpan.', 'dr.key.validTest': 'Kunci {hint} valid.',
+    'dr.key.invalid': 'Kunci {hint} ditolak (401): salah atau dicabut. Periksa kembali lalu tempel lagi.',
+    'dr.key.forbidden': 'Kunci {hint} tidak memiliki izin (403). Periksa izin kunci di console.anthropic.com.',
+    'dr.key.rate_limited': 'Kunci {hint} benar tetapi batasan panggilan terlampaui saat ini (429). Masih dapat digunakan, coba lagi dalam beberapa menit.',
+    'dr.key.network': 'Tidak dapat terhubung ke Anthropic. Kunci {hint} tersimpan, periksa kembali saat online.',
+    'dr.key.server': 'Máy chủ Anthropic đang galat. Khoá {hint} telah disimpan, periksa lại sau.',
+    'dr.key.unknown': 'Hasil tidak jelas (kode {status}).', 'dr.key.missing': 'Belum ada kunci.',
+    'dr.key.removed': 'Kunci dihapus dari aplikasi.', 'dr.key.nowUsing': ' Sekarang menggunakan kunci {hint} dari {src}.',
+    'dr.first': 'Buat video pertama', 'dr.done': 'Selesai',
+    'fv.badge': 'Mulai dari sini', 'fv.h': 'Buat video pertama',
+    'fv.sub': 'Sekali klik: templat ringan, teks siap pakai, video vertikal {n} detik. Selesai dalam sekitar 3–6 menit.',
+    'fv.tplName': 'Papan terminal hijau bunga majemuk', 'fv.tpl': 'Templat {id} · {name}', 'fv.ratio': 'Vertikal 9:16', 'fv.dur': '{n} detik',
+    'fv.contentH': 'Contoh teks', 'fv.go': 'Buat video pertama saya', 'fv.edit': 'Ubah teks terlebih dahulu', 'fv.sending': 'Mengirim…',
+    'fv.started': 'Mulai membuat. Video akan muncul di daftar di bawah dalam waktu sekitar 3–6 menit.',
+    'fv.err': 'Gagal memulai: {msg}', 'fv.hide': 'Sembunyikan kartu ini',
+  }, {
+    'dr.btn': 'System check',
+    'dr.title': 'System check',
+    'dr.refresh': 'Check again',
+    'dr.close': 'Close',
+    'dr.loading': 'Checking your computer…',
+    'dr.loadErr': 'Could not reach LumReels. Reload the page or reopen the app.',
+    'dr.sumOk': 'Your computer can build videos.',
+    'dr.sumMissing': (v) => `${v.n} required item${v.n === 1 ? ' is' : 's are'} not ready. Follow the steps below, then click Check again.`,
+    'dr.req': 'Required',
+    'dr.opt': 'Optional',
+    'dr.st.ok': 'OK', 'dr.st.missing': 'Missing', 'dr.st.warn': 'Check', 'dr.st.off': 'Optional', 'dr.st.bad': 'Invalid',
+    'dr.copy': 'Copy', 'dr.copied': 'Copied', 'dr.copyAria': 'Copy command: {cmd}',
+    'dr.open': 'Open download page',
+    'dr.runWin': 'Run in PowerShell, then reopen the app:',
+    'dr.runNix': 'Run in Terminal, then reopen the app:',
+    'dr.src.app': 'set in the app', 'dr.src.env': 'environment variable', 'dr.src.dotenv': '.env file',
+    'dr.node.n': 'Node.js', 'dr.node.ok': 'Runs LumReels. Needs version {min} or newer.', 'dr.node.missing': 'This version is too old, LumReels needs {min} or newer. Install the LTS build and reopen the app.',
+    'dr.ffmpeg.n': 'ffmpeg', 'dr.ffmpeg.ok': 'Joins picture, music and voice into an MP4.', 'dr.ffmpeg.missing': 'Without ffmpeg there is no MP4 export. Install it, then close and reopen the app.',
+    'dr.chrome.n': 'Google Chrome', 'dr.chrome.ok': 'Opens each scene in a hidden Chrome to capture every frame.', 'dr.chrome.missing': 'Without Chrome no frames can be rendered. Install Chrome or set CHROME_PATH.', 'dr.chrome.warn': 'Using Microsoft Edge instead of Chrome. Usually fine; install Chrome if frames break.',
+    'dr.disk.n': 'Free disk space', 'dr.disk.ok': 'Each video needs about 50–300 MB.', 'dr.disk.warn': 'Running low. Long videos may run out of space halfway.', 'dr.disk.missing': 'Under {min} GB: free up space or delete old videos before building.',
+    'dr.ai.n': 'AI scene writer', 'dr.ai.ok.api': 'Uses your Anthropic key to write scenes.', 'dr.ai.ok.claude': 'Uses Claude Code on this computer to write scenes.',
+    'dr.ai.none': 'You need one of these: an Anthropic key (paste it below) or Claude Code signed in.',
+    'dr.ai.key_invalid': 'The Anthropic key was rejected and Claude Code is not signed in. Paste a new key below.',
+    'dr.ai.claude_logged_out': 'Claude Code is not signed in. Run the command below, or paste an Anthropic key.',
+    'dr.ai.claude_unknown': 'Not sure whether Claude Code is signed in (old version or the check failed). Run the command below to sign in, or paste an Anthropic key.',
+    'dr.apikey.n': 'Anthropic API key', 'dr.apikey.off': 'Pay per use, fastest builds. Without a key, Claude Code is used.',
+    'dr.apikey.ok': 'Key {hint} is valid ({src}).', 'dr.apikey.bad': 'Key {hint} ({src}) was rejected: wrong, expired or revoked.', 'dr.apikey.warn': 'Could not check key {hint} ({src}): offline or the server is busy.',
+    'dr.claude.n': 'Claude Code', 'dr.claude.off': 'Use a Claude Pro/Max plan instead of an API key. After installing, run claude auth login.', 'dr.claude.ok': 'Installed and signed in.', 'dr.claude.okNoAuth': 'Installed.', 'dr.claude.warn': 'Installed but not signed in.', 'dr.claude.unknown': 'Installed; sign-in status unknown. Run the command below to make sure.',
+    'dr.apikey.unsafe': 'Key {hint} is valid but the key file could NOT be locked down: other accounts on this computer may read it. Remove the key from the app and use an environment variable, or fix the permissions of ~/.lumreels/credentials.json yourself.',
+    'dr.key.unsafe': ' Warning: the key file could not be locked down; other accounts on this computer may read it.',
+    'dr.key.shape': 'That does not look like a key: paste the whole key starting with sk-ant-, no spaces.',
+    'dr.voice.n': 'Voice-over', 'dr.voice.ok': 'Local voices available ({list}).', 'dr.voice.warn': 'Only edge-tts (needs internet). Install VieNeu for offline Bahasa Indonesia voices.', 'dr.voice.off': 'No voices yet. Videos still get music and sound effects.',
     'dr.git.n': 'Git', 'dr.git.ok': 'Lets the app update itself.', 'dr.git.off': 'Without Git the app cannot update itself.',
     'dr.ollama.n': 'Ollama', 'dr.ollama.ok': 'Running. For the upcoming no-Claude build mode.', 'dr.ollama.warn': 'Installed but not running.', 'dr.ollama.off': 'Not needed yet. For the upcoming no-Claude build mode.',
     'dr.key.label': 'Paste your Anthropic key', 'dr.key.ph': 'sk-ant-…', 'dr.key.save': 'Save and check', 'dr.key.test': 'Check current key', 'dr.key.remove': 'Remove key from app',
@@ -143,13 +197,13 @@
     return el;
   }
 
-  let data = null; // kết quả /api/doctor
+  let data = null; // hasil /api/doctor
   let loading = false;
   let keyMsg = null; // { cls, text }
   let fvState = { hidden: false, sending: false, started: false, err: '', forced: false };
   const SEEN = 'lumreels.doctor.seen';
   const FV_HIDE = 'lumreels.firstVideo.hidden';
-  const store = { get(k) { try { return localStorage.getItem(k); } catch { return null; } }, set(k, v) { try { localStorage.setItem(k, v); } catch { /* bỏ qua */ } } };
+  const store = { get(k) { try { return localStorage.getItem(k); } catch { return null; } }, set(k, v) { try { localStorage.setItem(k, v); } catch { /* lewati */ } } };
   fvState.hidden = store.get(FV_HIDE) === '1';
 
   // ---------- nút trên thanh trên ----------
@@ -175,7 +229,7 @@
   const missingSig = () => missingRequired().map((i) => i.id).sort().join(',');
   const srcName = (s) => (s ? t('dr.src.' + s) : '');
 
-  const plabel = (l) => (l === 'Custom' ? t('llm.p.custom') : l); // nhãn nhà cung cấp từ server, 'Custom' thì dịch
+  const plabel = (l) => (l === 'Custom' ? t('llm.p.custom') : l); // nhãn penyedia từ server, 'Custom' thì dịch
   function describe(it) {
     const v = { min: it.min, hint: it.hint || '', src: srcName(it.source), list: it.value || '' };
     switch (it.id) {
@@ -201,7 +255,7 @@
     const b = h('button.dr-copy', { type: 'button', 'aria-label': t('dr.copyAria', { cmd }) }, t('dr.copy'));
     b.addEventListener('click', async () => {
       let ok = false;
-      try { await navigator.clipboard.writeText(cmd); ok = true; } catch { /* trình duyệt chặn */ }
+      try { await navigator.clipboard.writeText(cmd); ok = true; } catch { /* browser blokir */ }
       if (!ok) { const r = document.createRange(); r.selectNodeContents(code); const s = getSelection(); s.removeAllRanges(); s.addRange(r); }
       b.textContent = ok ? t('dr.copied') : t('dr.copy');
       b.classList.toggle('done', ok);
@@ -273,10 +327,11 @@
       h('p.dr-key-note', { id: 'drKeyNote' }, t('dr.key.note'), ' ', h('a', { href: 'https://console.anthropic.com/settings/keys', target: '_blank', rel: 'noopener noreferrer' }, t('dr.key.where'))));
   }
 
-  // ---------- nhà cung cấp AI qua API (generator/llm.mjs; chữ ở i18n.js 'llm.*') ----------
-  // llmDrafts giữ giá trị đang gõ của TỪNG nhà cung cấp qua các lần vẽ lại / đổi nhà (trong phiên trang).
-  // Khoá chưa lưu nằm trong bản nháp của đúng nhà đó, chỉ gửi kèm yêu cầu của nhà đó; Lưu xong thì bản nháp (kèm khoá) bị xoá.
+  // ---------- penyedia AI qua API (generator/llm.mjs; teks ở i18n.js 'llm.*') ----------
+  // llmDrafts giữ giá trị đang gõ của TỪNG penyedia qua các lần vẽ lại / đổi nhà (trong sesi trang).
+  // Khoá chưa simpan nằm trong bản nháp của benar nhà đó, chỉ kirim kèm permintaan của nhà đó; Lưu xong thì bản nháp (kèm khoá) bị hapus.
   const llmDrafts = {};
+  const fetchedModelsCache = {};
   let llmCur = null;
   let llmMsg = null; // { cls, text }
   const llmProv = (id) => (data?.llm?.providers || []).find((p) => p.id === id);
@@ -289,7 +344,7 @@
       maxTok: p.maxTokens ? String(p.maxTokens) : '', key: '',
     };
   }
-  /** Câu lỗi: tiếng Việt lấy câu server (đủ chi tiết), tiếng Anh lấy bảng chữ theo mã + câu máy chủ báo. */
+  /** Câu galat: tiếng Việt lấy câu server (đủ detail), tiếng Anh lấy bảng teks theo mã + câu server báo. */
   function llmErrText(r) {
     const k = 'llm.err.' + (r.code || 'unknown');
     if (I.lang === 'vi' && (r.message || r.error)) return r.message || r.error;
@@ -325,7 +380,7 @@
       return { r, j: await r.json().catch(() => ({})) };
     };
 
-    // chọn nhà cung cấp
+    // pilih penyedia
     const sel = h('select.llm-sel', { id: 'llmProv' }, (L.providers || []).map((x) => h('option', { value: x.id, selected: x.id === d.provider }, t('llm.p.' + x.id) + (x.id === L.active ? ' · ' + t('llm.inUse') : ''))));
     sel.addEventListener('change', () => { llmCur = sel.value; llmMsg = null; redraw('llmProv'); });
     wrap.append(field('llmProv', t('llm.provider'), sel));
@@ -362,8 +417,70 @@
     const keyIn = inp('llmKey', 'key', { type: 'password', placeholder: p.hasKey ? (p.hint || '') : t('llm.keyPh'), ...(keyHelp ? { 'aria-describedby': 'llmKeyH' } : {}) });
     grid.append(field('llmKey', t('llm.key'), keyIn, keyHelp, '.wide'));
     const mph = p.modelHint ? t('llm.mPh', { hint: p.modelHint }) : t('llm.mPhNone');
+    const baseOptions = fetchedModelsCache[d.provider] || {
+      deepseek: ['deepseek-chat', 'deepseek-reasoner', 'deepseek-coder', 'deepseek-v4-pro', 'deepseek-flash'],
+      gemini: ['gemini-2.5-flash', 'gemini-2.5-pro', 'gemini-3.8-flash', 'gemini-1.5-flash', 'gemini-1.5-pro'],
+      openrouter: ['anthropic/claude-3.5-sonnet', 'anthropic/claude-3-opus', 'deepseek/deepseek-chat', 'deepseek/deepseek-reasoner', 'google/gemini-flash-1.5', 'openai/gpt-4o', 'openai/gpt-4o-mini'],
+      ollama: ['llama3', 'llama3.1', 'llama3.2', 'qwen2.5-coder', 'mistral', 'gemma2'],
+      lmstudio: ['deepseek-coder', 'llama-3', 'mistral', 'qwen-2.5'],
+      custom: []
+    }[d.provider] || [];
+
+    const hasKnown = baseOptions.includes(d.gen);
+    const isCustomMode = d.gen && !hasKnown;
+
+    const genSelect = h('select.llm-sel', { id: 'llmGen' },
+      h('option', { value: '', disabled: true, selected: !d.gen }, t('llm.mSelect')),
+      ...baseOptions.map((m) => h('option', { value: m, selected: m === d.gen }, m)),
+      ...(isCustomMode ? [h('option', { value: d.gen, selected: true }, d.gen)] : []),
+      h('option', { value: '__custom__', selected: false }, t('llm.mCustom'))
+    );
+    const genInput = inp('llmGenInput', 'gen', { placeholder: mph, required: true });
+    genInput.style.display = isCustomMode ? 'block' : 'none';
+    genSelect.addEventListener('change', () => {
+      if (genSelect.value === '__custom__') {
+        genInput.style.display = 'block';
+        genInput.focus();
+      } else {
+        genInput.style.display = 'none';
+        d.gen = genSelect.value;
+        genInput.value = d.gen;
+      }
+    });
+    genInput.addEventListener('input', () => { d.gen = genInput.value; });
+
+    const fetchBtn = h('button.dr-copy', { type: 'button', style: 'min-height: 44px; padding: 0 12px;' }, t('llm.fetchModels'));
+    fetchBtn.addEventListener('click', async () => {
+      fetchBtn.disabled = true;
+      fetchBtn.textContent = t('llm.fetching');
+      try {
+        const r = await fetch('/api/doctor/llm/models', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ provider: d.provider, kind: d.kind, baseURL: d.baseURL.trim(), key: d.key.trim() })
+        });
+        const j = await r.json();
+        if (r.ok && j.models && j.models.length > 0) {
+          fetchedModelsCache[d.provider] = j.models;
+          redraw('llmGen');
+          llmMsg = { cls: 'ok', text: t('llm.fetchOk', { n: j.models.length }) };
+        } else {
+          llmMsg = { cls: 'warn', text: j.error || t('llm.fetchErr') };
+        }
+      } catch {
+        llmMsg = { cls: 'bad', text: t('dr.loadErr') };
+      }
+      fetchBtn.disabled = false;
+      fetchBtn.textContent = t('llm.fetchModels');
+      const m = document.getElementById('llmMsg');
+      if (m && llmMsg) { m.textContent = llmMsg.text; m.className = 'dr-key-msg ' + llmMsg.cls; }
+    });
+
+    const genRow = h('div', { style: 'display: flex; gap: 8px; align-items: stretch;' }, genSelect, fetchBtn);
+    const genField = h('div.llm-f', {}, h('label', { for: 'llmGen' }, t('llm.mGen')), genRow, genInput, help('llmGenH', p.modelHint ? t('llm.mPh', { hint: p.modelHint }) : null));
+
     grid.append(
-      field('llmGen', t('llm.mGen'), inp('llmGen', 'gen', { placeholder: mph, required: true })),
+      genField,
       field('llmReview', t('llm.mReview'), inp('llmReview', 'review', { placeholder: d.gen || '', 'aria-describedby': 'llmSameH' })),
       field('llmRewrite', t('llm.mRewrite'), inp('llmRewrite', 'rewrite', { placeholder: d.gen || '', 'aria-describedby': 'llmSameH' })),
       h('p.llm-help.wide', { id: 'llmSameH' }, t('llm.mSame')));
@@ -396,11 +513,13 @@
         if (!r.ok) llmMsg = { cls: 'bad', text: llmErrText(j) };
         else {
           const np = (j.llm?.providers || []).find((x) => x.id === d.provider) || {};
-          llmMsg = { cls: j.restricted === false || j.keyCleared ? 'warn' : 'ok',
-            text: t('llm.saved', { label: plabel(np.label) || t('llm.p.' + d.provider) }) + (j.keySaved ? t('llm.savedKey', { hint: np.hint || '' }) : '') + (j.keyCleared ? t('llm.keyCleared') : '') + (j.restricted === false && j.keySaved ? t('llm.unsafe') : '') };
-          delete llmDrafts[d.provider]; // xoá bản nháp (kèm khoá) khỏi bộ nhớ trang
+          llmMsg = {
+            cls: j.restricted === false || j.keyCleared ? 'warn' : 'ok',
+            text: t('llm.saved', { label: plabel(np.label) || t('llm.p.' + d.provider) }) + (j.keySaved ? t('llm.savedKey', { hint: np.hint || '' }) : '') + (j.keyCleared ? t('llm.keyCleared') : '') + (j.restricted === false && j.keySaved ? t('llm.unsafe') : '')
+          };
+          delete llmDrafts[d.provider]; // hapus bản nháp (kèm khoá) ktanya bộ nhớ trang
           window.dispatchEvent(new Event('lumreels:config'));
-          // thử luôn cấu hình vừa lưu (1 yêu cầu rất ngắn) để mục này báo Đạt / lỗi ngay; server giãn các lượt bấm 0,8 s
+          // thử luôn cấu hình vừa simpan (1 permintaan rất pendek) để mục này báo Đạt / galat ngay; server giãn các lượt klik 0,8 s
           if (np.missing?.length === 0) {
             msg.textContent = llmMsg.text + ' ' + t('llm.testing');
             await new Promise((ok) => setTimeout(ok, 900));
@@ -517,62 +636,62 @@
   }
 
   // ---------- thẻ "Làm video đầu tiên" ----------
-  const slot = document.getElementById('firstVideo');
-  function fvContent() { return data?.firstVideo?.content?.[I.lang] || data?.firstVideo?.content?.vi || ''; }
-  function renderCard() {
-    if (!slot) return;
-    const fv = data?.firstVideo;
-    const show = !!fv && data.requiredOk && !fvState.hidden && (fvState.forced || fvState.started || (data.videosCount ?? data.jobsCount) === 0);
-    slot.hidden = !show;
-    if (!show) { slot.replaceChildren(); return; }
-    const hide = h('button.x.fv-x', { type: 'button', 'aria-label': t('fv.hide') }, '×');
-    hide.addEventListener('click', () => { fvState.hidden = true; store.set(FV_HIDE, '1'); renderCard(); });
-    const go = h('button.go.fv-go', { type: 'button', icon: IC.play, disabled: fvState.sending || fvState.started }, h('span', {}, fvState.sending ? t('fv.sending') : t('fv.go')));
-    go.addEventListener('click', startFirst);
-    const edit = h('button.mini.fv-edit', { type: 'button' }, t('fv.edit'));
-    edit.addEventListener('click', () => window.dispatchEvent(new CustomEvent('lumreels:prefill', { detail: { templateId: fv.templateId, content: fvContent(), durationS: fv.durationS, ratio: fv.aspect } })));
-    const thumb = h('img', { src: `/thumbs/${fv.templateId}.webp`, alt: '', width: '90', height: '160', loading: 'lazy' });
-    thumb.addEventListener('error', () => { if (!thumb.dataset.f) { thumb.dataset.f = '1'; thumb.src = `/poster/${fv.templateId}.svg`; } }, { once: false });
-    const card = h('article.fv', { 'aria-labelledby': 'fvH' },
-      h('div.fv-thumb', {}, thumb, h('span.fv-ratio', {}, '9:16')),
-      h('div.fv-body', {},
-        h('span.fv-badge', {}, t('fv.badge')),
-        h('h3.fv-h', { id: 'fvH' }, t('fv.h')),
-        h('p.fv-sub', {}, t('fv.sub', { n: fv.durationS })),
-        h('ul.fv-meta', {}, h('li', {}, t('fv.tpl', { id: fv.templateId, name: t('fv.tplName') })), h('li', {}, t('fv.ratio')), h('li', {}, t('fv.dur', { n: fv.durationS }))),
-        h('figure.fv-q', {}, h('figcaption', {}, t('fv.contentH')), h('blockquote', {}, fvContent())),
-        fvState.started ? h('p.fv-ok', { role: 'status', icon: IC.check }, t('fv.started')) : null,
-        fvState.err ? h('p.fv-err', { role: 'alert' }, t('fv.err', { msg: fvState.err })) : null,
-        h('div.fv-act', {}, go, fvState.started ? null : edit)),
-      hide);
-    slot.replaceChildren(card);
-  }
-  async function startFirst() {
-    const fv = data?.firstVideo;
-    if (!fv || fvState.sending) return;
-    fvState = { ...fvState, sending: true, err: '' };
-    renderCard();
-    try {
-      const r = await fetch('/api/jobs', {
-        method: 'POST', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ templateId: fv.templateId, content: fvContent(), durationS: fv.durationS, aspect: fv.aspect, mode: 'auto', model: 'auto', source: 'first-video', audio: { music: 'auto', voice: 'auto', sfx: true } }),
-      });
-      const j = await r.json().catch(() => ({}));
-      if (!r.ok) throw new Error(I.srv(j.error) || String(r.status));
-      fvState = { ...fvState, sending: false, started: true };
-      window.dispatchEvent(new Event('lumreels:jobs-reload'));
-    } catch (e) {
-      fvState = { ...fvState, sending: false, err: e.message };
-    }
-    renderCard();
-    slot.querySelector('.fv-ok, .fv-err')?.focus?.();
-  }
+  // const slot = document.getElementById('firstVideo');
+  // function fvContent() { return data?.firstVideo?.content?.[I.lang] || data?.firstVideo?.content?.en || data?.firstVideo?.content?.vi || ''; }
+  // function renderCard() {
+  //   if (!slot) return;
+  //   const fv = data?.firstVideo;
+  //   const show = !!fv && data.requiredOk && !fvState.hidden && (fvState.forced || fvState.started || (data.videosCount ?? data.jobsCount) === 0);
+  //   slot.hidden = !show;
+  //   if (!show) { slot.replaceChildren(); return; }
+  //   const hide = h('button.x.fv-x', { type: 'button', 'aria-label': t('fv.hide') }, '×');
+  //   hide.addEventListener('click', () => { fvState.hidden = true; store.set(FV_HIDE, '1'); renderCard(); });
+  //   const go = h('button.go.fv-go', { type: 'button', icon: IC.play, disabled: fvState.sending || fvState.started }, h('span', {}, fvState.sending ? t('fv.sending') : t('fv.go')));
+  //   go.addEventListener('click', startFirst);
+  //   const edit = h('button.mini.fv-edit', { type: 'button' }, t('fv.edit'));
+  //   edit.addEventListener('click', () => window.dispatchEvent(new CustomEvent('lumreels:prefill', { detail: { templateId: fv.templateId, content: fvContent(), durationS: fv.durationS, ratio: fv.aspect } })));
+  //   const thumb = h('img', { src: `/thumbs/${fv.templateId}.webp`, alt: '', width: '90', height: '160', loading: 'lazy' });
+  //   thumb.addEventListener('error', () => { if (!thumb.dataset.f) { thumb.dataset.f = '1'; thumb.src = `/poster/${fv.templateId}.svg`; } }, { once: false });
+  //   const card = h('article.fv', { 'aria-labelledby': 'fvH' },
+  //     h('div.fv-thumb', {}, thumb, h('span.fv-ratio', {}, '9:16')),
+  //     h('div.fv-body', {},
+  //       h('span.fv-badge', {}, t('fv.badge')),
+  //       h('h3.fv-h', { id: 'fvH' }, t('fv.h')),
+  //       h('p.fv-sub', {}, t('fv.sub', { n: fv.durationS })),
+  //       h('ul.fv-meta', {}, h('li', {}, t('fv.tpl', { id: fv.templateId, name: t('fv.tplName') })), h('li', {}, t('fv.ratio')), h('li', {}, t('fv.dur', { n: fv.durationS }))),
+  //       h('figure.fv-q', {}, h('figcaption', {}, t('fv.contentH')), h('blockquote', {}, fvContent())),
+  //       fvState.started ? h('p.fv-ok', { role: 'status', icon: IC.check }, t('fv.started')) : null,
+  //       fvState.err ? h('p.fv-err', { role: 'alert' }, t('fv.err', { msg: fvState.err })) : null,
+  //       h('div.fv-act', {}, go, fvState.started ? null : edit)),
+  //     hide);
+  //   slot.replaceChildren(card);
+  // }
+  // async function startFirst() {
+  //   const fv = data?.firstVideo;
+  //   if (!fv || fvState.sending) return;
+  //   fvState = { ...fvState, sending: true, err: '' };
+  //   renderCard();
+  //   try {
+  //     const r = await fetch('/api/jobs', {
+  //       method: 'POST', headers: { 'Content-Type': 'application/json' },
+  //       body: JSON.stringify({ templateId: fv.templateId, content: fvContent(), durationS: fv.durationS, aspect: fv.aspect, mode: 'auto', model: 'auto', source: 'first-video', audio: { music: 'auto', voice: 'auto', sfx: true } }),
+  //     });
+  //     const j = await r.json().catch(() => ({}));
+  //     if (!r.ok) throw new Error(I.srv(j.error) || String(r.status));
+  //     fvState = { ...fvState, sending: false, started: true };
+  //     window.dispatchEvent(new Event('lumreels:jobs-reload'));
+  //   } catch (e) {
+  //     fvState = { ...fvState, sending: false, err: e.message };
+  //   }
+  //   renderCard();
+  //   slot.querySelector('.fv-ok, .fv-err')?.focus?.();
+  // }
 
-  window.addEventListener('lumreels:lang', () => { paintBtn(); if (dlg.open) render(); renderCard(); });
+  // window.addEventListener('lumreels:lang', () => { paintBtn(); if (dlg.open) render(); renderCard(); });
 
-  // ---------- lần đầu ----------
-  paintBtn();
-  load({ quiet: true }).then((d) => {
-    if (d && !d.requiredOk && store.get(SEEN) !== missingSig()) open(false);
-  });
+  // // ---------- pertama kali ----------
+  // paintBtn();
+  // load({ quiet: true }).then((d) => {
+  //   if (d && !d.requiredOk && store.get(SEEN) !== missingSig()) open(false);
+  // });
 })();

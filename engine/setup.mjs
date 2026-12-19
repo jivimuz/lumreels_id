@@ -1,5 +1,5 @@
-// Chép thư viện dùng chung + font OFL (có dấu tiếng Việt) từ node_modules vào engine/vendor và engine/fonts.
-// Chạy tự động sau `npm install` (postinstall). Chạy lại an toàn.
+// Chép thư viện pakai chung + font OFL (có dấu tiếng Việt) từ node_modules vào engine/vendor và engine/fonts.
+// Chạy otomatis sau `npm install` (postinstall). Chạy lại aman.
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -26,50 +26,50 @@ const vendorFiles = [
 for (const [src, dst] of vendorFiles) {
   const s = path.join(NM, src);
   if (fs.existsSync(s)) copy(s, path.join(VENDOR, dst));
-  else console.warn('[setup] thiếu', src);
+  else console.warn('[setup] kurang', src);
 }
 
 // ---- fonts ----
-// Chỉ font OFL CÓ subset "vietnamese" thật (setup kiểm file tồn tại, thiếu thì bỏ cả họ và báo).
+// Chỉ font OFL CÓ subset "vietnamese" thật (setup periksa file tồn tại, kurang thì bỏ cả họ và báo).
 // [gói fontsource, family, các file css (weight[-italic]), loại, vai trò]
 const fontSets = [
-  ['barlow-condensed', 'Barlow Condensed', ['500', '600', '700', '800'], 'condensed', 'sans đậm hẹp: tiêu đề in hoa'],
+  ['barlow-condensed', 'Barlow Condensed', ['500', '600', '700', '800'], 'condensed', 'sans đậm hẹp: judul in hoa'],
   ['oswald', 'Oswald', ['400', '500', '600', '700'], 'condensed', 'sans hẹp kiểu Oswald/Bebas'],
   ['anton', 'Anton', ['400'], 'condensed', 'poster hẹp rất đậm'],
-  ['be-vietnam-pro', 'Be Vietnam Pro', ['400', '500', '600', '700', '800'], 'sans', 'sans thường: thân bài, phụ đề'],
+  ['be-vietnam-pro', 'Be Vietnam Pro', ['400', '500', '600', '700', '800'], 'sans', 'sans thường: thân bài, subtitle'],
   ['montserrat', 'Montserrat', ['400', '500', '600', '700', '800', '900'], 'sans', 'sans hình học đậm'],
-  ['manrope', 'Manrope', ['400', '500', '600', '700', '800'], 'sans', 'sans UI hiện đại (Inter/DM Sans/Outfit)'],
+  ['manrope', 'Manrope', ['400', '500', '600', '700', '800'], 'sans', 'sans UI tampilkan đại (Inter/DM Sans/Outfit)'],
   ['space-grotesk', 'Space Grotesk', ['400', '500', '700'], 'sans', 'grotesk kỹ thuật'],
   ['nunito', 'Nunito', ['400', '600', '700', '800', '900'], 'rounded', 'sans tròn'],
   ['baloo-2', 'Baloo 2', ['500', '600', '700', '800'], 'rounded', 'tròn mập: hoạt hình, vui'],
   ['playfair-display', 'Playfair Display', ['400', '600', '700', '900', '400-italic', '700-italic'], 'serif', 'serif tương phản cao'],
-  ['lora', 'Lora', ['400', '600', '700', '400-italic', '700-italic'], 'serif', 'serif đọc dài'],
+  ['lora', 'Lora', ['400', '600', '700', '400-italic', '700-italic'], 'serif', 'serif baca panjang'],
   ['cormorant-garamond', 'Cormorant Garamond', ['400', '500', '600', '700', '400-italic', '600-italic'], 'serif', 'serif thanh lịch, cổ điển'],
   ['alfa-slab-one', 'Alfa Slab One', ['400'], 'slab', 'slab/poster'],
   ['bungee', 'Bungee', ['400'], 'display', 'display khối, biển hiệu, retro'],
   ['bangers', 'Bangers', ['400'], 'comic', 'truyện tranh'],
-  ['patrick-hand', 'Patrick Hand', ['400'], 'hand', 'viết tay dễ đọc'],
-  ['mali', 'Mali', ['400', '500', '600', '700'], 'hand', 'viết tay tròn, ghi chú'],
-  ['dancing-script', 'Dancing Script', ['400', '700'], 'script', 'chữ ký, script'],
+  ['patrick-hand', 'Patrick Hand', ['400'], 'hand', 'tulis tay dễ baca'],
+  ['mali', 'Mali', ['400', '500', '600', '700'], 'hand', 'tulis tay tròn, catatan'],
+  ['dancing-script', 'Dancing Script', ['400', '700'], 'script', 'teks ký, script'],
   ['lobster', 'Lobster', ['400'], 'script', 'script đậm, logo'],
   ['pacifico', 'Pacifico', ['400'], 'script', 'script tròn, vui'],
   ['jetbrains-mono', 'JetBrains Mono', ['400', '500', '700'], 'mono', 'mono: số, terminal'],
   ['ibm-plex-mono', 'IBM Plex Mono', ['400', '500', '600'], 'mono', 'mono kỹ thuật/hồ sơ'],
-  ['space-mono', 'Space Mono', ['400', '700'], 'mono', 'mono retro, máy chữ'],
+  ['space-mono', 'Space Mono', ['400', '700'], 'mono', 'mono retro, máy teks'],
   ['vt323', 'VT323', ['400'], 'pixel', 'pixel/retro CRT'],
   ['grenze-gotisch', 'Grenze Gotisch', ['400', '500', '600', '700', '800'], 'gothic', 'gothic/blackletter, trung cổ'],
 ];
 const SUBSETS = ['vietnamese', 'latin-ext', 'latin'];
-let css = '/* Sinh tự động bởi engine/setup.mjs. Font OFL từ @fontsource. Không sửa tay. */\n';
+let css = '/* Dibuat otomatis oleh engine/setup.mjs. Font OFL dari @fontsource. Jangan diubah manual. */\n';
 const manifest = [];
 for (const [pkg, family, weights, kind, role] of fontSets) {
   const dir = path.join(NM, '@fontsource', pkg);
-  if (!fs.existsSync(dir)) { console.warn('[setup] thiếu gói font', pkg); continue; }
+  if (!fs.existsSync(dir)) { console.warn('[setup] kurang paket font', pkg); continue; }
   const missingVi = weights.filter((w) => {
     const [wt, it] = w.split('-');
     return !fs.existsSync(path.join(dir, 'files', `${pkg}-vietnamese-${wt}-${it || 'normal'}.woff2`));
   });
-  if (missingVi.length) { console.warn(`[setup] BỎ ${family}: không có subset vietnamese cho ${missingVi.join(',')}`); continue; }
+  if (missingVi.length) { console.warn(`[setup] LEWATI ${family}: tidak ada subset vietnamese untuk ${missingVi.join(',')}`); continue; }
   css += `\n/* ${family} (${kind}): ${role} */\n`;
   for (const w of weights) {
     const src = fs.readFileSync(path.join(dir, `${w}.css`), 'utf8');
@@ -89,5 +89,5 @@ for (const [pkg, family, weights, kind, role] of fontSets) {
 }
 fs.writeFileSync(path.join(FONTS, 'fonts.css'), css);
 fs.writeFileSync(path.join(FONTS, 'fonts.json'), JSON.stringify(manifest, null, 2));
-console.log(`[setup] engine/vendor + engine/fonts sẵn sàng (${manifest.length} họ font có tiếng Việt)`);
+console.log(`[setup] engine/vendor + engine/fonts siap (${manifest.length} keluarga font dengan dukungan diakritik)`);
 

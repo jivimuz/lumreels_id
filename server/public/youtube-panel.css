@@ -1,0 +1,307 @@
+.yt-wrap {
+  max-width: 1000px;
+  margin: 24px auto;
+  padding: 0 16px;
+}
+
+.yt-card {
+  background: var(--card-bg, #1a1a1a);
+  border: 1px solid var(--border-color, #333);
+  border-radius: 12px;
+  padding: 24px;
+  margin-bottom: 24px;
+}
+
+.yt-card h3 {
+  margin-top: 0;
+  margin-bottom: 12px;
+  font-size: 1.2rem;
+}
+
+.yt-status-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.yt-card.is-compact {
+  padding: 14px 20px;
+}
+
+.yt-card.is-compact h3 {
+  margin-bottom: 0;
+  font-size: 1.05rem;
+}
+
+.yt-card.is-compact .yt-inline-status:empty {
+  display: none;
+}
+
+.yt-connected-summary {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  font-size: 0.95rem;
+}
+
+.yt-connected-summary[hidden] {
+  display: none;
+}
+
+.yt-connected-check {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  border-radius: 999px;
+  background: rgba(126, 226, 168, 0.16);
+  color: #7ee2a8;
+  flex-shrink: 0;
+}
+
+.yt-account-toggle {
+  margin-left: 4px;
+}
+
+.yt-setup-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 8px;
+}
+
+#ytSetupBox {
+  margin-top: 12px;
+}
+
+.yt-form-row {
+  display: flex;
+  gap: 12px;
+  margin-bottom: 12px;
+}
+
+.yt-form-row input,
+.yt-form-row select {
+  flex: 1;
+  padding: 10px 14px;
+  border-radius: 8px;
+  border: 1px solid #444;
+  background: #111;
+  color: #fff;
+}
+.yt-output-language-label {
+  display: block;
+  margin: 4px 0 8px;
+  color: var(--ink-2, #b9b0a1);
+}
+.yt-output-language-hint {
+  margin: -4px 0 12px;
+}
+
+.yt-audio-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+  margin-bottom: 8px;
+}
+
+.yt-audio-field {
+  min-width: 0;
+}
+
+.yt-audio-row {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+
+.yt-audio-row select {
+  flex: 1;
+  min-width: 0;
+  padding: 10px 14px;
+  border-radius: 8px;
+  border: 1px solid #444;
+  background: #111;
+  color: #fff;
+}
+
+.yt-audio-play {
+  flex-shrink: 0;
+  width: 40px;
+  height: 40px;
+  padding: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.yt-audio-sfx {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  margin: 4px 0 6px;
+  color: var(--ink-2, #b9b0a1);
+  cursor: pointer;
+}
+
+.yt-audio-sfx input {
+  width: 16px;
+  height: 16px;
+}
+
+.yt-ai-row {
+  margin-top: 12px;
+}
+
+.yt-item-list {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin-top: 16px;
+}
+
+.yt-item {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  background: #1e1e1e;
+  padding: 16px;
+  border-radius: 8px;
+  border: 1px solid #333;
+}
+
+.yt-item .info {
+  flex: 1;
+}
+
+.yt-item .act {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+
+.yt-pagination {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  align-items: center;
+  gap: 8px;
+  margin-top: 16px;
+  color: #b9b0a1;
+}
+
+.yt-pagination span {
+  font-variant-numeric: tabular-nums;
+}
+
+.yt-delete-hint {
+  margin-top: 6px;
+  color: #b9b0a1;
+  font-size: 0.875rem;
+}
+
+.yt-progress {
+  max-width: 32rem;
+  margin-top: 12px;
+}
+
+.yt-progress progress {
+  display: block;
+  width: 100%;
+  height: 0.65rem;
+  accent-color: var(--accent);
+}
+
+.yt-progress-meta {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 4px 12px;
+  margin-top: 6px;
+  color: var(--ink-2, #b9b0a1);
+  font-size: 0.875rem;
+}
+
+.yt-progress-stage {
+  margin-top: 2px;
+  color: var(--ink-3, #b9b0a1);
+  font-size: 0.875rem;
+}
+
+.yt-meta-title {
+  font-size: 0.85rem;
+  color: #aaa;
+  margin-top: 4px;
+}
+
+.yt-inline-status {
+  min-height: 1.2em;
+  margin-top: 8px;
+  font-size: 0.9rem;
+  color: #aaa;
+}
+
+.yt-inline-status.success {
+  color: #7ee2a8;
+}
+
+.yt-inline-status.error {
+  color: #ff8c8c;
+}
+
+.yt-schedule-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 8px 0 12px;
+}
+
+.yt-schedule-time {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 8px;
+  border: 1px solid #444;
+  border-radius: 8px;
+  background: #111;
+  color: #fff;
+  font-variant-numeric: tabular-nums;
+}
+
+.yt-schedule-time button {
+  min-width: 24px;
+  padding: 2px 6px;
+}
+
+@media (max-width: 640px) {
+  .yt-audio-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .yt-form-row:not(.yt-schedule-input) {
+    flex-direction: column;
+  }
+
+  .yt-schedule-input {
+    align-items: center;
+  }
+
+  .yt-schedule-input input {
+    min-width: 0;
+  }
+
+  .yt-item {
+    align-items: stretch;
+    flex-direction: column;
+    gap: 12px;
+  }
+
+  .yt-item .act {
+    flex-wrap: wrap;
+    justify-content: flex-start;
+  }
+}

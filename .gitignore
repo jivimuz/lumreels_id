@@ -10,6 +10,7 @@ _out_test/
 **/.hyperframes/
 **/scene/lib/
 *.log
+data/youtube/
 
 # bí mật
 .env

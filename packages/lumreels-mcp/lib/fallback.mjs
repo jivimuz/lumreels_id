@@ -1,6 +1,6 @@
-// MCP server dự phòng (stdio, không phụ thuộc gói nào) khi máy chưa có bản cài LumReels dùng được.
-// tools/list vẫn trả đủ tool (ảnh chụp tools.json) để client và danh bạ thấy LumReels làm được gì;
-// mỗi tools/call trả lỗi rõ ràng kèm cách cài. Không tải, không cài gì về máy.
+// Server MCP cadangan (stdio, tanpa dependensi) saat belum ada instalasi LumReels yang valid di mesin.
+// tools/list tetap mengembalikan daftar tool lengkap (snapshot tools.json) agar klien dan direktori tahu kemampuan LumReels;
+// setiap tools/call mengembalikan pesan galat yang jelas disertai cara instalasi. Tidak mengunduh atau memasang apa pun.
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -16,7 +16,7 @@ function loadTools() {
   try { return JSON.parse(fs.readFileSync(path.join(HERE, '..', 'tools.json'), 'utf8')).tools || []; } catch { return []; }
 }
 
-/** Câu báo lỗi đầy đủ cho người dùng (tiếng Anh trước, tiếng Việt sau). */
+/** Pesan galat lengkap untuk pengguna (Bahasa Inggris dulu, Bahasa Indonesia setelahnya). */
 export function setupMessage(problems = [], version = '') {
   const why = problems.length ? `\nWhat was found:\n${problems.map((p) => `- ${p}`).join('\n')}\n` : '';
   return [
@@ -29,8 +29,8 @@ export function setupMessage(problems = [], version = '') {
     'Then restart your MCP client. If you installed it somewhere else, set LUMREELS_DIR to that folder',
     '(the one containing mcp/server.mjs) in this server\'s env config.',
     '',
-    'Máy này chưa có LumReels (hoặc chưa cài xong) nên tool chưa chạy được. Cài bằng một lệnh như trên (Windows: bộ cài zip; macOS/Linux: lệnh curl),',
-    'rồi khởi động lại client MCP. Cài ở thư mục khác thì đặt biến LUMREELS_DIR trỏ tới thư mục đó.',
+    'Máy này belum ada LumReels (hoặc chưa pasang xong) nên tool chưa jalankan được. Cài bằng một lệnh như trên (Windows: bộ pasang zip; macOS/Linux: lệnh curl),',
+    'lalu mulai ulang klien MCP. Jika terpasang di folder lain, atur variabel LUMREELS_DIR ke folder tersebut.',
     version ? `\n(lumreels-mcp ${version})` : '',
   ].join('\n');
 }
@@ -46,7 +46,7 @@ export function runFallback({ version, problems = [], stdin = process.stdin, std
     if (!msg || typeof msg !== 'object' || Array.isArray(msg)) return;
     const { id, method, params } = msg;
     const isRequest = id !== undefined && id !== null && typeof method === 'string';
-    if (!isRequest) return; // notification hoặc response: bỏ qua
+    if (!isRequest) return; // notifikasi atau respons: abaikan
     switch (method) {
       case 'initialize': {
         const asked = params?.protocolVersion;

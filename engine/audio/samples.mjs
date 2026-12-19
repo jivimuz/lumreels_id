@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Sinh file nghe thử: engine/audio/samples/sfx-all.wav (mọi sfx nối nhau, cách 0,5s) + sfx-all.txt (mốc từng tiếng)
+// Sinh file nghe thử: engine/audio/samples/sfx-all.wav (mọi sfx hubungkan nhau, cách 0,5s) + sfx-all.txt (mốc từng tiếng)
 // và music-<style>.wav (8s mỗi kiểu).   node engine/audio/samples.mjs [--seed 1]
 import fs from 'node:fs';
 import path from 'node:path';
@@ -17,7 +17,7 @@ const total = clips.reduce((a, c) => a + c.buf[0].length / SR + 0.5, 0.5);
 const L = new Float32Array(ns(total)), R = new Float32Array(ns(total));
 let t = 0.5; const idx = [];
 for (const c of clips) {
-  mixInto(L, c.buf[0], t, 0.7); mixInto(R, c.buf[1], t, 0.7); // −3 dB: chừa chỗ cho đỉnh giữa mẫu (true peak)
+  mixInto(L, c.buf[0], t, 0.7); mixInto(R, c.buf[1], t, 0.7); // −3 dB: chừa chỗ cho đỉnh giữa sampel (true peak)
   idx.push(`${t.toFixed(2).padStart(6)}s  ${c.name.padEnd(15)} ${c.desc}`);
   t += c.buf[0].length / SR + 0.5;
 }

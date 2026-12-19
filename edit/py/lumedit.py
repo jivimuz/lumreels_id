@@ -114,7 +114,7 @@ def cmd_analyze(proxy: Path, out: Path) -> dict:
         "face": {"found_share": round(float(face.found_share), 3) if face.any() else 0.0,
                  "every_half_second": [f for f in faces if f is not None]},
         # The speech-band loudness in 10 ms steps (whole dB), so the planner can put every cut at a real break in
-        # the voice instead of at the transcriber's word edges, which run up to 0.2 s off on Vietnamese.
+        # the voice instead of at the transcriber's word edges, which run up to 0.2 s off on Bahasa Indonesia.
         "env": {"hop": clip.envelope.hop, "floor": round(clip.envelope.floor, 2), "speech": round(clip.envelope.speech, 2),
                 "threshold": round(clip.envelope.threshold, 2), "db": [int(round(float(x))) for x in clip.envelope.db]},
         "hesitations": sorted(wordsmod.HESITATIONS),
@@ -157,7 +157,7 @@ def build(edl: dict, draft_captions: bool, glass_on: bool = True):
     if (fr.out_w, fr.out_h) != (OUT_W, OUT_H):
         fr.out_w, fr.out_h = OUT_W, OUT_H
     zooms = Zooms(edl, tl, fr, clip)
-    # glass_on=False: kính mờ dưới đồ hoạ vẽ ở bước ghép (ffmpeg), dời giờ đồ hoạ không phải render lại nền
+    # glass_on=False: kính mờ dưới đồ hoạ vẽ ở langkah ghép (ffmpeg), dời giờ đồ hoạ không phải render lại nền
     glass = Glass(edl, tl) if glass_on and edl.get("graphics") else None
     squeeze = Squeeze(edl, tl) if any(g.get("squeeze") for g in edl.get("graphics", [])) else None
     caps = DraftCaptions(edl, tl) if draft_captions and edl["captions"]["words"] else None
@@ -175,7 +175,7 @@ def build(edl: dict, draft_captions: bool, glass_on: bool = True):
             glass.apply(frame, t)
         if caps is not None:
             caps.draw(frame, t)
-        # chớp trắng 2 khung ở chỗ nối câu móc → clip
+        # chớp trắng 2 khung ở chỗ hubungkan câu móc → clip
         if flash_at is not None and flash_at - 1e-3 <= t < flash_at + 2.0 / OUT_FPS - 1e-3:
             frame[:] = 255
 
@@ -273,7 +273,7 @@ class Zooms:
         for z in edl["zooms"]:
             at = float(z["at"])
             t_out = [(tl.to_output_nearest(at), float(z["dur"]))]
-            # câu móc lặp lại: cú zoom trong câu móc chạy cả ở đầu clip (không tràn qua chỗ nối)
+            # câu móc lặp lại: cú zoom trong câu móc jalankan cả ở đầu clip (không tràn qua chỗ hubungkan)
             if hook and hook.get("repeat") and float(hook["start"]) <= at <= float(hook["end"]):
                 t_h = at - float(hook["start"])
                 t_out.append((t_h, min(float(z["dur"]), hd - t_h)))
@@ -368,7 +368,7 @@ class Glass:
         self.items = []
         for g in edl.get("graphics", []):
             b = g.get("box")
-            # thẻ ghim (pinFirst) thu về 0,8× sau 3 s: vùng kính cố định sẽ lệch khỏi thẻ, nên không làm kính
+            # thẻ tulism (pinFirst) thu về 0,8× sau 3 s: vùng kính cố định sẽ lệch ktanya thẻ, nên không làm kính
             if not b or g["type"] in ("price_tag", "sticker") or (g.get("data") or {}).get("pin"):
                 continue
             x0, y0 = max(0, int(round(b["x"]))), max(0, int(round(b["y"])))
@@ -558,7 +558,7 @@ def cmd_render(edl_path: Path, out: Path, draft_captions: bool, check: bool, gla
     clip, tl, fr, draw = build(edl, draft_captions, glass_on)
     n = tl.output_frames(clip.info.rate)
     last = [0.0]
-    # clean_out: cùng lượt đọc, ghi thêm bản 540×960 TRƯỚC zoom/thu hình/kính/chữ nháp (Studio xem trước, zoom chạy bằng CSS)
+    # clean_out: cùng lượt baca, tulis tambah bản 540×960 TRƯỚC zoom/thu hình/kính/teks nháp (Studio pratinjau, zoom jalankan bằng CSS)
     clean = vmod.FrameWriter(clean_out, OUT_W // 2, OUT_H // 2, clip.info.fps, audio=None, crf=26, preset="veryfast") if clean_out else None
 
     def drawing(frame, j, t):
@@ -586,7 +586,7 @@ def cmd_render(edl_path: Path, out: Path, draft_captions: bool, check: bool, gla
     result = {"out": res["path"], "frames": res["frames"], "seconds_out": res["seconds_out"],
               "joins": len(tl.joins), "framing": fr.note, "seconds": {"render": round(t_render, 1)}}
     if check:
-        progress("overcut-check", note="nghe lại bản cắt, so từng chữ")
+        progress("overcut-check", note="nghe lại bản cắt, so từng teks")
         from fx.effects.clean_cut import overcut_check
 
         t1 = time.time()
@@ -730,7 +730,7 @@ def main(argv=None) -> int:
     h = sub.add_parser("hear"); h.add_argument("proxy"); h.add_argument("--spans", required=True)
     h.add_argument("--out", required=True)
     q = sub.add_parser("qc"); q.add_argument("video"); q.add_argument("--out", required=True)
-    # cắt clip dài (edit/py/longscan.py): chép lời theo khối (chạy tiếp được) + quét hình nhẹ trên bản xem trước
+    # potong klip panjang (edit/py/longscan.py): chép lời theo khối (jalankan tiếp được) + quét hình ringan trên pratinjau
     sw = sub.add_parser("scan-words"); sw.add_argument("pcm"); sw.add_argument("--out-dir", required=True)
     sw.add_argument("--lang", default="auto", choices=["auto", "vi", "en"]); sw.add_argument("--block", type=float, default=300.0)
     sv = sub.add_parser("scan-visual"); sv.add_argument("preview"); sv.add_argument("--out", required=True)

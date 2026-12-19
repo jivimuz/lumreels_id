@@ -1,4 +1,4 @@
-/* Tab "Edit video của bạn" — màn tạo mới 3 bước (mẫu _final/18-ui-edit-mau/1-studio-tao-moi.png). Token ở style.css. */
+/* Tab "Edit video của bạn" — màn buat baru 3 langkah (mẫu _final/18-ui-edit-mau/1-studio-tao-moi.png). Token ở style.css. */
 :root {
   --bg-2: #131210; --panel-3: #2A2924; --line-2: #36342E; --ink-4: #5E5C55;
   --accent-2: #FF8A55; --accent-soft: rgba(255,107,44,.14); --warn-soft: rgba(242,201,76,.14); --ok-soft: rgba(93,211,158,.14);
@@ -27,7 +27,7 @@
 .pill { display: inline-flex; align-items: center; gap: 6px; min-height: 28px; padding: 0 11px; border-radius: 99px; font-size: 13px; font-weight: 600; background: var(--panel-2); color: var(--ink-2); white-space: nowrap; max-width: 260px; overflow: hidden; text-overflow: ellipsis; }
 .pill.acc { color: var(--accent); background: var(--accent-soft); }
 
-/* thẻ cài đặt (giữ từ bản cũ) */
+/* thẻ pasang atur (giữ từ versi lama) */
 .edit-wrap[hidden], .layout[hidden] { display: none !important; }
 .ed-card { background: var(--panel); border: 1px solid var(--line); border-radius: 18px; padding: 20px; }
 .ed-setup { margin: 0 0 16px; border-left: 3px solid var(--warn); }
@@ -53,7 +53,7 @@
 .ed-check { display: flex; gap: 8px; align-items: center; min-height: 44px; color: var(--ink-2); font-size: 14px; cursor: pointer; }
 .ed-check input { width: 18px; height: 18px; accent-color: var(--accent); flex: none; }
 
-/* ===== khung 3 bước ===== */
+/* ===== khung 3 langkah ===== */
 .edit-wrap.cr { padding: 16px 24px 32px; }
 .cr-shell { border: 1px solid var(--line); border-radius: 18px; overflow: hidden; background: var(--bg); display: flex; flex-direction: column; height: max(600px, calc(100vh - 170px)); }
 .cr-body, .cr-main, .cr-side { min-height: 0; }
@@ -141,7 +141,7 @@
 .cr-del:disabled { display: none; }
 .cr-empty { color: var(--ink-3); padding: 28px; border: 1px dashed var(--line-2); border-radius: 14px; text-align: center; grid-column: 1 / -1; margin: 0; }
 
-/* lưới cách dựng 7 cột */
+/* lưới gaya edit 7 cột */
 .cr-grid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 16px 14px; }
 .sty { display: flex; flex-direction: column; gap: 8px; text-align: left; padding: 0; border: 0; background: none; cursor: pointer; color: var(--ink-2); min-width: 0; }
 .sty .pic { display: block; aspect-ratio: 9 / 16; border-radius: 12px; overflow: hidden; position: relative; background: #000; box-shadow: 0 0 0 1px rgba(255,255,255,.06); transition: box-shadow .15s, transform .15s; }
@@ -157,7 +157,7 @@
 .sty:focus-visible .pic { outline: 2px solid #fff; outline-offset: 4px; }
 .sty-desc { margin: 14px 0 0; min-height: 2.8em; font-size: 14px; line-height: 1.45; color: var(--ink-2); }
 
-/* bước 3 */
+/* langkah 3 */
 .cr-build { display: flex; gap: 24px; align-items: flex-start; max-width: 760px; }
 .cr-bthumb { width: 180px; aspect-ratio: 9 / 16; border-radius: 14px; background: var(--panel) center / 400% 400% no-repeat; background-position: 33.333% 0; flex: none; box-shadow: 0 0 0 1px rgba(255,255,255,.06); }
 .cr-binfo { flex: 1; display: flex; flex-direction: column; gap: 10px; min-width: 0; padding-top: 8px; }
@@ -215,7 +215,7 @@
 .cr-rhint { margin: 8px 0 0; font-size: 12.5px; line-height: 1.45; color: var(--ink-3); }
 .cr-ratios .ratio { min-height: 56px; }
 .cr-open .th .rt { position: absolute; left: 8px; top: 8px; background: rgba(0,0,0,.72); border-radius: 6px; padding: 2px 6px; font-size: 11.5px; color: var(--ink); }
-/* ---- thư viện kiểu edit (bước 1) + thẻ kiểu dùng chung + hộp chi tiết (studio/style-lib.js) ---- */
+/* ---- thư viện gaya edit (langkah 1) + thẻ kiểu pakai chung + hộp detail (studio/style-lib.js) ---- */
 .sty-libbox { margin-top: 32px; }
 .sty-libbox .cr-listh { margin-top: 0; margin-bottom: 4px; }
 .sty-libbox .cr-sub { margin-bottom: 16px; }

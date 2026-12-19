@@ -5,7 +5,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { spawn } from 'node:child_process';
 import {
-  ROOT, JOBS, TEMPLATES, loadCatalog, templateName, createJob, runJob, renderJob, readJob, listJobs, readLog, markStale,
+  ROOT, JOBS, TEMPLATES, loadCatalog, templateName, createJob, runJob, renderJob, readJob, listJobs, readLog, markStale, deleteJob,
   dueJobs, resolveMode, submitScene, previewJob, createJobs, MAX_BATCH,
 } from '../generator/jobs.mjs';
 import { findClaude } from '../generator/claude.mjs';
@@ -28,15 +28,16 @@ import { handleDraftRoute, initDrafts } from '../packs/drafts-http.mjs';
 import { handleLogRoute, installLogCapture, redact } from './logs.mjs';
 import { readEditJob, EDITS } from '../edit/jobs.mjs';
 import { handleDoctorRoute } from './doctor.mjs';
+import { handleYouTubeRoute } from './youtube-http.mjs';
 
 installLogCapture(ROOT); // log server vào ring buffer (GET /api/logs/server)
 
 const AUDIO_SAMPLES = path.join(ROOT, 'engine', 'audio', 'samples');
-/** File nghe thử (cache trong engine/audio/samples/, chỉ sinh khi chưa có). Trả đường dẫn tuyệt đối. */
+/** File nghe thử (cache trong engine/audio/samples/, chỉ sinh khi belum ada). Trả path tuyệt đối. */
 async function audioPreviewFile(q) {
   const style = q.get('style'), voice = q.get('voice');
   if (style) {
-    if (!MUSIC_STYLES.includes(style)) throw new Error('style nhạc không có: ' + style);
+    if (!MUSIC_STYLES.includes(style)) throw new Error('style musik tidak ada: ' + style);
     const f = path.join(AUDIO_SAMPLES, `music-${style}.wav`);
     if (!fs.existsSync(f)) { fs.mkdirSync(AUDIO_SAMPLES, { recursive: true }); writeMusic(style, f, 8, 1); }
     return f;
@@ -44,14 +45,14 @@ async function audioPreviewFile(q) {
   if (voice) {
     const { voice: v } = normalizeAudioPrefs({ voice });
     const text = String(q.get('text') || sampleTextFor(v)).trim().slice(0, 160);
-    if (v === 'auto' || v === 'none') throw new Error('chọn 1 giọng cụ thể để nghe thử');
-    // giọng nhân bản: câu nghe thử đã đọc sẵn lúc tạo giọng
+    if (v === 'auto' || v === 'none') throw new Error('pilih 1 suara cụ thể để nghe thử');
+    // suara nhân bản: câu nghe thử đã baca sẵn lúc buat suara
     if (isCloneVoice(v) && !q.get('text')) { const f = path.join(path.dirname(cloneRef(v).wav), 'sample.wav'); if (fs.existsSync(f)) return f; }
     const ve = voiceEngine(v);
     const [r] = await synthVoice([{ t: 0, text }], path.join(AUDIO_SAMPLES, 'voices'), { engine: ve.engine, voice: ve.speaker, log: (l) => console.log('[audio] ' + l) });
     return r.file;
   }
-  throw new Error('cần ?style=<nhạc> hoặc ?voice=<giọng>&text=...');
+  throw new Error('cần ?style=<musik> hoặc ?voice=<suara>&text=...');
 }
 
 const HOST = '127.0.0.1';
@@ -59,8 +60,9 @@ const PORT = Number(process.env.PORT) || 4400;
 const PUBLIC = path.join(path.dirname(fileURLToPath(import.meta.url)), 'public');
 const DEFAULT_MODE = process.env.VIDEOAI_MODE || 'auto';
 const ALLOWED_HOSTS = new Set([`127.0.0.1:${PORT}`, `localhost:${PORT}`]);
-// L9: trang chỉ chạy script của chính app (file ngoài, index.html không có script nội tuyến); chữ của gói không thành code được.
-// frame-src: 'self' (khung xem trước đồ hoạ) + đúng 1 nguồn ngoài — trình phát youtube-nocookie trong "Tìm trên YouTube" của Kho cảnh
+const YOUTUBE_OAUTH_REDIRECT_URI = `http://localhost:${PORT}/api/youtube/callback`;
+// L9: trang chỉ jalankan script của chính app (file ngoài, index.html tidak ada script nội tuyến); teks của gói không thành code được.
+// frame-src: 'self' (khung pratinjau đồ hoạ) + benar 1 nguồn ngoài — trình phát youtube-nocookie trong "Tìm trên YouTube" của Kho cảnh
 // (điều khiển bằng postMessage, không nạp script iframe_api: script-src vẫn chỉ 'self').
 const PAGE_CSP = "default-src 'self'; img-src 'self' data: blob:; media-src 'self' blob:; style-src 'self' 'unsafe-inline'; frame-src 'self' https://www.youtube-nocookie.com; object-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'";
 
@@ -72,11 +74,11 @@ const MIME = {
   '.png': 'image/png', '.webp': 'image/webp', '.svg': 'image/svg+xml', '.mp4': 'video/mp4', '.m4v': 'video/mp4', '.mov': 'video/quicktime', '.webm': 'video/webm', '.mkv': 'video/x-matroska', '.m4a': 'audio/mp4', '.wav': 'audio/wav', '.mp3': 'audio/mpeg', '.aac': 'audio/aac', '.ogg': 'audio/ogg', '.opus': 'audio/ogg', '.flac': 'audio/flac', '.woff2': 'font/woff2', '.md': 'text/markdown; charset=utf-8',
 };
 
-// ---- hàng đợi: mỗi lúc chỉ 1 job chạy (render nặng) ----
+// ---- hàng đợi: mỗi lúc chỉ 1 job jalankan (render nặng) ----
 const queue = [];
 let busy = false;
 const queuedIds = new Set();
-/** Xếp 1 job vào hàng (không xếp trùng). */
+/** Xếp 1 job vào hàng (không xếp duplikat). */
 function enqueueJob(id, fn) {
   if (queuedIds.has(id)) return;
   queuedIds.add(id);
@@ -97,31 +99,35 @@ async function pump() {
 }
 
 function send(res, code, body, type = 'application/json; charset=utf-8') {
+  if (res.headersSent) {
+    try { res.end(); } catch { }
+    return;
+  }
   const data = typeof body === 'string' || Buffer.isBuffer(body) ? body : JSON.stringify(body);
   res.writeHead(code, { 'Content-Type': type, 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff' });
   res.end(data);
 }
 
-/** Phục vụ file tĩnh trong baseDir (chặn ../), hỗ trợ Range cho video. */
+/** Phục vụ file tĩnh trong baseDir (blokir ../), hỗ trợ Range cho video. */
 function serveFile(req, res, baseDir, rel) {
   const file = path.resolve(baseDir, '.' + path.sep + rel);
   if (!file.startsWith(path.resolve(baseDir) + path.sep)) return send(res, 403, { error: 'forbidden' });
   let st;
-  try { st = fs.statSync(file); } catch { return send(res, 404, { error: 'không thấy file' }); }
-  if (!st.isFile()) return send(res, 404, { error: 'không thấy file' });
+  try { st = fs.statSync(file); } catch { return send(res, 404, { error: 'file tidak ditemukan' }); }
+  if (!st.isFile()) return send(res, 404, { error: 'file tidak ditemukan' });
   const type = MIME[path.extname(file).toLowerCase()] || 'application/octet-stream';
   const range = req.headers.range && /bytes=(\d*)-(\d*)/.exec(req.headers.range);
   const headers = { 'Content-Type': type, 'Accept-Ranges': 'bytes', 'Cache-Control': 'no-cache', 'X-Content-Type-Options': 'nosniff' };
-  // khung xem trước đồ hoạ của Studio (studio/gfx-frame.html) được nhúng vào chính trang app (iframe sandbox): frame-ancestors 'self'
+  // khung pratinjau đồ hoạ của Studio (studio/gfx-frame.html) được nhúng vào chính trang app (iframe sandbox): frame-ancestors 'self'
   if (type.startsWith('text/html')) headers['Content-Security-Policy'] = path.basename(file) === 'gfx-frame.html' ? FRAME_CSP : PAGE_CSP;
   if (range && (range[1] || range[2])) {
     // "bytes=a-b", "bytes=a-" (tới cuối), "bytes=-n" (n byte cuối)
     let start; let end;
     if (range[1]) { start = Number(range[1]); end = range[2] ? Math.min(Number(range[2]), st.size - 1) : st.size - 1; }
     else { const n = Number(range[2]); start = Math.max(0, st.size - n); end = st.size - 1; if (n === 0) start = st.size; }
-    if (start >= st.size || start > end) { res.writeHead(416, { 'Content-Range': `bytes */${st.size}` }); return res.end(); }
+    if (start >= st.size || start > end) { res.writeHead(416, { 'Content-Range': `bytes */${st.size}` }); res.end(); return; }
     res.writeHead(206, { ...headers, 'Content-Range': `bytes ${start}-${end}/${st.size}`, 'Content-Length': end - start + 1 });
-    if (req.method === 'HEAD') return res.end();
+    if (req.method === 'HEAD') { res.end(); return; }
     return fs.createReadStream(file, { start, end }).pipe(res);
   }
   res.writeHead(200, { ...headers, 'Content-Length': st.size });
@@ -132,26 +138,26 @@ function serveFile(req, res, baseDir, rel) {
 function readBody(req, limit = 64 * 1024) {
   return new Promise((resolve, reject) => {
     let size = 0; const chunks = [];
-    req.on('data', (c) => { size += c.length; if (size > limit) { reject(new Error('body quá lớn')); req.destroy(); } else chunks.push(c); });
+    req.on('data', (c) => { size += c.length; if (size > limit) { reject(new Error('body terlalu besar')); req.destroy(); } else chunks.push(c); });
     req.on('end', () => {
-      try { resolve(JSON.parse(Buffer.concat(chunks).toString('utf8') || '{}')); } catch { reject(new Error('JSON không hợp lệ')); }
+      try { resolve(JSON.parse(Buffer.concat(chunks).toString('utf8') || '{}')); } catch { reject(new Error('JSON tidak valid')); }
     });
     req.on('error', reject);
   });
 }
 
-// Ảnh/video minh hoạ mỗi mẫu, theo thứ tự ưu tiên:
-//  ảnh: 1. site/dist/media/<id>.webp (poster video demo, sinh bởi site/build.mjs — không có trong repo)
-//        2. templates/thumbs/<id>.webp (khung keyframe 360×640 có sẵn trong repo; tạo bằng scripts/make-thumbs.mjs)
-//        3. khung video tham chiếu riêng trên máy (templates/ref/<id>/frames, tools/fetch_refs.py — không có trong repo)
+// Ảnh/video minh hoạ mỗi mẫu, theo urutan ưu tiên:
+//  ảnh: 1. site/dist/media/<id>.webp (poster video demo, sinh bởi site/build.mjs — tidak ada trong repo)
+//        2. templates/thumbs/<id>.webp (khung keyframe 360×640 tersedia trong repo; buat bằng scripts/make-thumbs.mjs)
+//        3. khung video referensi riêng trên máy (templates/ref/<id>/frames, tools/fetch_refs.py — tidak ada trong repo)
 //        4. poster SVG tự dựng (/poster/<id>.svg) từ tên + nhóm của mẫu
-//  video: demo (site/dist/media/<id>.mp4) → video tham chiếu riêng → không có
+//  video: demo (site/dist/media/<id>.mp4) → video referensi riêng → tidak ada
 const DEMO = path.join(ROOT, 'site', 'dist', 'media');
 const THUMBS = path.join(TEMPLATES, 'thumbs');
-// LUMREELS_NO_REF=1: bỏ qua templates/ref (giả lập máy vừa clone repo; dùng khi chụp ảnh docs).
+// LUMREELS_NO_REF=1: lewati templates/ref (giả lập máy vừa clone repo; pakai khi chụp ảnh docs).
 const USE_REF = process.env.LUMREELS_NO_REF !== '1';
 function templateList() {
-  // gốc + gói (packs/registry.mjs). Mẫu gói: ảnh từ gói (/pack-thumbs/…) hoặc poster SVG; không có video demo.
+  // gốc + gói (packs/registry.mjs). Mẫu gói: ảnh từ gói (/pack-thumbs/…) hoặc poster SVG; tidak ada video demo.
   return listTemplates().map((t) => {
     if (t.source !== 'builtin') {
       const pr = parsePackRef(t.ref);
@@ -182,13 +188,13 @@ function templateList() {
   });
 }
 
-/** Poster SVG cho mẫu chưa có video demo: nền gradient theo id, tên phong cách, nhóm. */
-const CAT_LABEL = { faceless: 'Faceless', ads: 'Quảng cáo', 'multi-style': 'Đa phong cách', 'viet-nam': 'Việt Nam hoá' };
+/** Poster SVG cho mẫu belum ada video demo: nền gradient theo id, tên gaya, nhóm. */
+const CAT_LABEL = { faceless: 'Faceless', ads: 'Quảng cáo', 'multi-style': 'Đa gaya', 'viet-nam': 'Việt Nam hoá' };
 function posterSvg(t) {
   const n = BUILTIN_TEMPLATE_RE.test(t.id) ? Number(t.id) : [...String(t.id)].reduce((a, c) => (a * 31 + c.charCodeAt(0)) % 997, 7);
   const h1 = (n * 47) % 360, h2 = (h1 + 40 + (n % 5) * 12) % 360;
   const x = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-  // ngắt tên thành tối đa 4 dòng ~12 ký tự
+  // ngắt tên thành maksimal 4 dòng ~12 karakter
   const words = String(t.name).split(/\s+/); const lines = [''];
   for (const w of words) { if ((lines.at(-1) + ' ' + w).trim().length > 12 && lines.at(-1)) lines.push(w); else lines[lines.length - 1] = (lines.at(-1) + ' ' + w).trim(); }
   const shown = lines.slice(0, 4);
@@ -226,14 +232,14 @@ function jobView(job, withLog = false) {
   return v;
 }
 
-/** Job vừa tạo: hẹn giờ thì để bộ hẹn giờ lo; manual chỉ chuyển sang waiting_agent; còn lại xếp hàng chạy. */
+/** Job vừa buat: hẹn giờ thì để bộ hẹn giờ lo; manual chỉ chuyển sang waiting_agent; tersisa xếp hàng jalankan. */
 async function startJob(job) {
-  if (job.status === 'scheduled') return; // bộ hẹn giờ sẽ chạy khi tới giờ
+  if (job.status === 'scheduled') return; // bộ hẹn giờ sẽ jalankan khi tới giờ
   if (resolveMode(job.mode) === 'manual') await runJob(job.id);
   else enqueueJob(job.id, () => runJob(job.id));
 }
 
-/** Job dựng thử của nháp "Tạo mẫu từ video": xếp vào hàng đợi chung, trả job khi xong. */
+/** Job uji render của nháp "Buat template dari video": xếp vào hàng đợi chung, kembalikan job khi xong. */
 function draftTestRunner(id) {
   return new Promise((resolve) => {
     enqueueJob(id, async () => {
@@ -248,29 +254,31 @@ let rewriteLast = 0;
 const server = http.createServer(async (req, res) => {
   const url = new URL(req.url, `http://${HOST}`);
   const p = decodeURIComponent(url.pathname);
-  // Chống DNS rebinding: chỉ nhận Host là 127.0.0.1/localhost đúng cổng.
-  if (!ALLOWED_HOSTS.has(String(req.headers.host || '').toLowerCase())) return send(res, 421, { error: 'host không hợp lệ' });
-  // Trang web lạ không gửi lệnh ghi vào được (tạo job, cài gói, xoá…): Origin phải là chính app (không có Origin = curl/agent cục bộ).
+  // Chống DNS rebinding: chỉ nhận Host là 127.0.0.1/localhost benar cổng.
+  if (!ALLOWED_HOSTS.has(String(req.headers.host || '').toLowerCase())) return send(res, 421, { error: 'host tidak valid' });
+  // Trang web lạ không kirim lệnh tulis vào được (buat job, pasang gói, hapus…): Origin phải là chính app (tidak ada Origin = curl/agent cục bộ).
   if (!['GET', 'HEAD', 'OPTIONS'].includes(req.method) && !originOk(req, ALLOWED_HOSTS)) {
     res.setHeader('Connection', 'close'); res.on('finish', () => req.destroy());
-    return send(res, 403, { error: 'origin không hợp lệ' });
+    return send(res, 403, { error: 'origin tidak valid' });
   }
   try {
-    // ---- Nhật ký (server/logs.mjs): chỉ đọc, đã lọc bí mật ----
+    // ---- Nhật ký (server/logs.mjs): chỉ baca, đã filter bí mật ----
     if (handleLogRoute(req, res, p, url, { send, originOk: (r) => originOk(r, ALLOWED_HOSTS), jobsDir: JOBS, editsDir: EDITS, readJob, readEdit: readEditJob })) return;
-    // ---- Gói mẫu .lumpack (packs/http.mjs) ----
+    // ---- Paket template .lumpack (packs/http.mjs) ----
     if (await handlePackRoute(req, res, p, { send, readBody, serveFile, allowedHosts: ALLOWED_HOSTS })) return;
     // ---- B-roll: kho cảnh của tôi + cảnh miễn phí (edit/broll-http.mjs) — trước edit/http.mjs (có /edits/<id>/broll/…) ----
     if (await handleBrollRoute(req, res, p, url, { send, readBody, serveFile, allowedHosts: ALLOWED_HOSTS })) return;
     // ---- Edit video của bạn (edit/http.mjs) ----
     if (await handleEditRoute(req, res, p, { send, readBody, serveFile, allowedHosts: ALLOWED_HOSTS })) return;
-    // ---- Cắt clip dài thành reels (edit/long-http.mjs) ----
+    // ---- Cắt clip panjang thành reels (edit/long-http.mjs) ----
     if (await handleLongRoute(req, res, p, { send, readBody, serveFile, allowedHosts: ALLOWED_HOSTS })) return;
-    // ---- Giọng của tôi (server/voices-http.mjs) ----
+    // ---- Suara saya (server/voices-http.mjs) ----
     if (await handleVoiceRoute(req, res, p, { send, readBody, serveFile, allowedHosts: ALLOWED_HOSTS })) return;
-    // ---- Tạo mẫu từ video (packs/drafts-http.mjs): job dựng thử đi qua hàng đợi chung ----
+    // ---- YouTube Manager (server/youtube-http.mjs) ----
+    if (await handleYouTubeRoute(req, res, p, url, { send, readBody, redirectUri: YOUTUBE_OAUTH_REDIRECT_URI })) return;
+    // ---- Buat template dari video (packs/drafts-http.mjs): job uji render đi qua hàng đợi chung ----
     if (await handleDraftRoute(req, res, p, { send, readBody, serveFile, allowedHosts: ALLOWED_HOSTS, runTest: draftTestRunner })) return;
-    // ---- Kiểm tra máy + khoá Anthropic (server/doctor.mjs) ----
+    // ---- Pemeriksaan mesin + khoá Anthropic (server/doctor.mjs) ----
     if (await handleDoctorRoute(req, res, p, url, { send, readBody, originOk: (r) => originOk(r, ALLOWED_HOSTS) })) return;
     // ---- API ----
     if (p === '/api/templates' && req.method === 'GET') return send(res, 200, templateList());
@@ -279,18 +287,19 @@ const server = http.createServer(async (req, res) => {
       return send(res, 200, { defaultMode: DEFAULT_MODE, autoResolves: resolveMode('auto'), claudeAvailable: !!findClaude(), apiAvailable: llmReady(), apiProvider: activeProviderId(), apiProviderLabel: ((c) => (c.id === 'custom' && c.origin ? new URL(c.origin).host : c.label))(providerConfig()), outputDir: !!config.outputDir(), rewriteEngine: resolveRewriteEngine() });
     }
     if (p === '/api/rewrite' && req.method === 'POST') {
-      // Chống bấm liên tục: mỗi lúc 1 lượt, cách nhau ≥ 3 giây.
-      if (rewriteBusy) return send(res, 429, { error: 'Đang viết lại 1 bản, chờ xong rồi bấm tiếp' });
-      if (Date.now() - rewriteLast < 3000) return send(res, 429, { error: 'Bấm chậm lại chút (cách nhau 3 giây)' });
+      // Chống klik terus-menerus: mỗi lúc 1 lượt, cách nhau ≥ 3 detik.
+      if (rewriteBusy) return send(res, 429, { error: 'Đang tulis lại 1 bản, tunggu xong rồi klik tiếp' });
+      if (Date.now() - rewriteLast < 3000) return send(res, 429, { error: 'Bấm lambat lại chút (cách nhau 3 detik)' });
       const body = await readBody(req);
-      if (String(body.content || '').length > REWRITE_MAX_CHARS) return send(res, 413, { error: `Nội dung quá dài (tối đa ${REWRITE_MAX_CHARS} ký tự)` });
+      const rawContent = String(body.content || '');
+      const content = rawContent.length > REWRITE_MAX_CHARS ? rawContent.slice(0, REWRITE_MAX_CHARS) : rawContent;
       rewriteBusy = true;
       try {
-        const r = await rewriteScript({ templateId: body.templateId, content: body.content, durationS: body.durationS, guidanceLang: body.guidanceLang });
-        console.log(`[rewrite] mẫu ${r.templateId}, ${r.durationS}s, ${r.engine}${r.fallbackFrom ? ' (sau khi ' + r.fallbackFrom + ')' : ''}`);
+        const r = await rewriteScript({ templateId: body.templateId, content, durationS: body.durationS, guidanceLang: body.guidanceLang });
+        console.log(`[rewrite] mẫu ${r.templateId}, ${r.durationS}s, ${r.engine}${r.fallbackFrom ? ' (setelah ' + r.fallbackFrom + ')' : ''}`);
         return send(res, 200, r);
       } catch (e) {
-        return send(res, /chưa cấu hình AI/i.test(e.message) ? 503 : 422, { error: e.message });
+        return send(res, /AI belum dikonfigurasi/i.test(e.message) ? 503 : 422, { error: e.message });
       } finally {
         rewriteBusy = false; rewriteLast = Date.now();
       }
@@ -303,7 +312,7 @@ const server = http.createServer(async (req, res) => {
       return send(res, 201, jobView(readJob(job.id), true));
     }
     if (p === '/api/jobs/batch' && req.method === 'POST') {
-      // Chọn nhiều mẫu: 1 job / mẫu, cùng nội dung + tuỳ chọn. Kiểm cả lô trước, sai 1 id là từ chối hết.
+      // Chọn nhiều mẫu: 1 job / mẫu, cùng konten + opsional. Kiểm cả lô trước, salah 1 id là từ chối hết.
       const body = await readBody(req);
       if (!Array.isArray(body.templateIds)) return send(res, 400, { error: 'templateIds phải là mảng id mẫu' });
       if (body.templateIds.length > MAX_BATCH) return send(res, 400, { error: `Tối đa ${MAX_BATCH} mẫu mỗi lô` });
@@ -328,18 +337,26 @@ const server = http.createServer(async (req, res) => {
       return send(res, r.ok ? 200 : 422, { ok: r.ok, errors: r.errors, preview: r.ok ? `/jobs/${ms[1]}/preview.jpg` : null });
     }
     let m = /^\/api\/jobs\/([\w-]+)$/.exec(p);
+    if (m && req.method === 'DELETE') {
+      try {
+        deleteJob(m[1]);
+        return send(res, 200, { ok: true });
+      } catch (e) {
+        return send(res, Number.isInteger(e.code) ? e.code : 500, { error: e.message });
+      }
+    }
     if (m && req.method === 'GET') {
       const job = readJob(m[1]);
-      return job ? send(res, 200, jobView(job, true)) : send(res, 404, { error: 'không thấy job' });
+      return job ? send(res, 200, jobView(job, true)) : send(res, 404, { error: 'job tidak ditemukan' });
     }
     m = /^\/api\/jobs\/([\w-]+)\/render$/.exec(p);
     if (m && req.method === 'POST') {
       const job = readJob(m[1]);
-      if (!job) return send(res, 404, { error: 'không thấy job' });
+      if (!job) return send(res, 404, { error: 'job tidak ditemukan' });
       enqueueJob(job.id, () => renderJob(job.id));
       return send(res, 202, jobView(job, true));
     }
-    // ---- âm thanh ----
+    // ---- audio ----
     if (p === '/api/audio/options' && req.method === 'GET') return send(res, 200, audioOptions());
     if (p === '/api/audio/preview' && req.method === 'GET') {
       const f = await audioPreviewFile(url.searchParams);
@@ -348,18 +365,18 @@ const server = http.createServer(async (req, res) => {
     m = /^\/api\/jobs\/([\w-]+)\/audio$/.exec(p);
     if (m && req.method === 'POST') {
       const job = readJob(m[1]);
-      if (!job) return send(res, 404, { error: 'không thấy job' });
+      if (!job) return send(res, 404, { error: 'job tidak ditemukan' });
       if (job.status !== 'done' && !fs.existsSync(path.join(JOBS, job.id, 'out.mp4'))) return send(res, 409, { error: 'video chưa dựng xong' });
       if (audioBusy(job.id)) return send(res, 409, { error: 'đang trộn tiếng cho video này' });
       const body = await readBody(req);
       const prefs = { music: body.music, voice: body.voice, sfx: body.sfx };
-      normalizeAudioPrefs({ ...prefs }); // kiểm sớm, sai thì 400
-      reAudio(job.id, prefs).catch((e) => console.error('[audio]', job.id, e.message)); // chạy nền; UI hỏi lại GET /api/jobs/:id
+      normalizeAudioPrefs({ ...prefs }); // periksa sớm, salah thì 400
+      reAudio(job.id, prefs).catch((e) => console.error('[audio]', job.id, e.message)); // jalankan nền; UI tanya lại GET /api/jobs/:id
       return send(res, 202, { ...jobView(readJob(job.id), true), audioBusy: true });
     }
     m = /^\/api\/jobs\/([\w-]+)\/versions$/.exec(p);
     if (m && req.method === 'GET') return send(res, 200, listVersions(m[1]).map((v) => ({ ...v, url: `/jobs/${m[1]}/${v.file}` })));
-    if (p.startsWith('/api/')) return send(res, 404, { error: 'không có API này' });
+    if (p.startsWith('/api/')) return send(res, 404, { error: 'tidak ada API này' });
 
     // ---- file ----
     if (req.method !== 'GET' && req.method !== 'HEAD') return send(res, 405, { error: 'method' });
@@ -371,38 +388,40 @@ const server = http.createServer(async (req, res) => {
     m = /^\/poster\/(\d{3})\.svg$/.exec(p);
     if (m) {
       const t = loadCatalog().find((x) => x.id === m[1]);
-      return t ? send(res, 200, posterSvg(t), 'image/svg+xml; charset=utf-8') : send(res, 404, { error: 'không thấy mẫu' });
+      return t ? send(res, 200, posterSvg(t), 'image/svg+xml; charset=utf-8') : send(res, 404, { error: 'template tidak ditemukan' });
     }
     m = /^\/poster\/p\/([a-z0-9.-]{5,49})\/([a-z][a-z0-9-]{1,31})\.svg$/.exec(p);
     if (m) {
       const r = parsePackRef(`${m[1]}/${m[2]}`) && resolveTemplate(`${m[1]}/${m[2]}`);
-      return r ? send(res, 200, posterSvg({ id: r.ref, name: r.meta.name, category: r.meta.category, technique: r.meta.technique }), 'image/svg+xml; charset=utf-8') : send(res, 404, { error: 'không thấy mẫu' });
+      return r ? send(res, 200, posterSvg({ id: r.ref, name: r.meta.name, category: r.meta.category, technique: r.meta.technique }), 'image/svg+xml; charset=utf-8') : send(res, 404, { error: 'template tidak ditemukan' });
     }
     m = /^\/jobs\/([\w-]+)\/(versions\/out-\d{1,4}\.mp4)$/.exec(p);
     if (m) return serveFile(req, res, path.join(JOBS, m[1]), m[2]);
     m = /^\/jobs\/([\w-]+)\/(out\.mp4|preview\.jpg|PROMPT\.md|brief\.json)$/.exec(p);
     if (m) return serveFile(req, res, path.join(JOBS, m[1]), m[2]);
-    // font: khung xem trước đồ hoạ của Studio chạy sandbox (origin rỗng) → tải font cần CORS
+    // font: khung pratinjau đồ hoạ của Studio jalankan sandbox (origin rỗng) → tải font cần CORS
     if (p.startsWith('/fonts/')) { res.setHeader('Access-Control-Allow-Origin', '*'); return serveFile(req, res, path.join(ROOT, 'engine', 'fonts'), p.slice(7)); }
     return serveFile(req, res, PUBLIC, p === '/' ? 'index.html' : p.slice(1));
   } catch (e) {
+    console.error('[server error]', p, e);
+    if (res.headersSent) return;
     return send(res, 400, { error: e.message });
   }
 });
 
 markStale();
-initEdits(); // edit đang chạy dở khi server tắt → báo lỗi để bấm lại
-initLongs(); // hồ sơ cắt clip dài đang quét/dựng dở → "bị ngắt", bấm Chạy tiếp
-initVoices(); // giọng nhân bản đang xử lý dở → báo lỗi
-initDrafts(); // nháp "Tạo mẫu từ video" đang chạy dở → báo lỗi
-// Job queued còn sót (server tắt trước khi kịp chạy) → chạy lại.
+initEdits(); // edit sedang berjalan dở khi server matikan → báo galat để klik lại
+initLongs(); // hồ sơ potong klip panjang đang quét/dựng dở → "bị ngắt", klik Chạy tiếp
+initVoices(); // suara nhân bản sedang diproses dở → báo galat
+initDrafts(); // nháp "Buat template dari video" sedang berjalan dở → báo galat
+// Job queued còn sót (server matikan sebelum kịp jalankan) → jalankan ulang.
 for (const j of listJobs()) if (j.status === 'queued' && resolveMode(j.mode) !== 'manual') enqueueJob(j.id, () => runJob(j.id));
-// Bộ hẹn giờ: 15 giây kiểm 1 lần, job tới giờ thì xếp hàng chạy.
+// Bộ hẹn giờ: 15 detik periksa 1 lần, job tới giờ thì xếp hàng jalankan.
 function tick() { for (const j of dueJobs()) enqueueJob(j.id, () => runJob(j.id, { force: true })); }
 setInterval(tick, 15000);
 tick();
 
-// Kiểm bản mới trên GitHub (chạy nền, không chặn app): lúc khởi động và 6 giờ/lần. Giao diện đọc qua /api/version.
+// Kiểm versi baru trên GitHub (jalankan nền, không blokir app): lúc khởi động và 6 giờ/lần. Giao diện baca qua /api/version.
 const PKG_VERSION = JSON.parse(fs.readFileSync(new URL('../package.json', import.meta.url), 'utf8')).version;
 let updateState = null;
 function checkUpdateBg() {
@@ -410,12 +429,12 @@ function checkUpdateBg() {
   const p = spawn(process.execPath, [fileURLToPath(new URL('../scripts/update.mjs', import.meta.url)), '--json'], { windowsHide: true });
   let out = '';
   p.stdout.on('data', (d) => { out += d; });
-  p.on('error', () => {});
-  p.on('close', () => { try { updateState = JSON.parse(out); } catch { /* bỏ qua */ } });
+  p.on('error', () => { });
+  p.on('close', () => { try { updateState = JSON.parse(out); } catch { /* lewati */ } });
 }
 setTimeout(checkUpdateBg, 3000);
 setInterval(checkUpdateBg, 6 * 3600 * 1000).unref();
 
 server.listen(PORT, HOST, () => {
-  console.log(`LumReels: http://${HOST}:${PORT}  (chế độ mặc định: ${DEFAULT_MODE} → ${resolveMode(DEFAULT_MODE)}; OUTPUT_DIR ${config.outputDir() ? 'có' : 'chưa đặt'})`);
+  console.log(`LumReels: http://${HOST}:${PORT}  (mode default: ${DEFAULT_MODE} → ${resolveMode(DEFAULT_MODE)}; OUTPUT_DIR ${config.outputDir() ? 'có' : 'chưa atur'})`);
 });

@@ -1,12 +1,12 @@
 #!/usr/bin/env node
 // Bản tiếng Anh của guidance: templates/guidance/<id>.md → templates/guidance-en/<id>.md.
-// Không tự gọi AI. 3 bước, bước 2 chạy tay bằng công cụ dịch hàng loạt bất kỳ nhận JSONL {id, system, prompt} → {id, ok, output}:
-//   node scripts/guidance-en.mjs prep  [--ids 017,018] [--all] [--out tmp/gen-in.jsonl]   → file JSONL các mẫu chưa có bản Anh
-//   <công cụ batch> tmp/gen-in.jsonl tmp/gen-out.jsonl                                     → bản dịch
-//   node scripts/guidance-en.mjs apply tmp/gen-out.jsonl [--force]                          → kiểm từng bản, đạt mới ghi file
-//   node scripts/guidance-en.mjs check [--ids 016]                                          → kiểm các bản Anh đã có
-// Kiểm (check/apply): frontmatter giữ key + giá trị kỹ thuật, đủ 12 mục đúng tên + thứ tự, tên ô §3 giữ nguyên,
-// mã màu hex giữ đủ, không còn chữ có dấu tiếng Việt, độ dài 75–135% bản Việt.
+// Không tự panggil AI. 3 langkah, langkah 2 jalankan tay bằng alat dịch hàng loạt bất kỳ nhận JSONL {id, system, prompt} → {id, ok, output}:
+//   node scripts/guidance-en.mjs prep  [--ids 017,018] [--all] [--out tmp/gen-in.jsonl]   → file JSONL các mẫu belum ada bản Anh
+//   <alat batch> tmp/gen-in.jsonl tmp/gen-out.jsonl                                     → bản dịch
+//   node scripts/guidance-en.mjs apply tmp/gen-out.jsonl [--force]                          → periksa từng bản, đạt baru tulis file
+//   node scripts/guidance-en.mjs check [--ids 016]                                          → periksa các bản Anh sudah ada
+// Kiểm (check/apply): frontmatter giữ key + giá trị kỹ thuật, đủ 12 mục benar tên + urutan, tên ô §3 pertahankan,
+// mã màu hex giữ đủ, không còn teks có dấu tiếng Việt, panjang 75–135% bản Việt.
 import fs from 'node:fs';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
@@ -37,7 +37,7 @@ function slotNames(md) {
 }
 const hexes = (md) => [...new Set((norm(md).match(/#[0-9a-f]{6}\b/gi) || []).map((h) => h.toUpperCase()))].sort();
 
-/** [] = đạt; còn lại là danh sách lỗi. */
+/** [] = đạt; tersisa là danh sách galat. */
 export function checkPair(vi, en) {
   const err = [];
   const fv = frontmatter(vi); const fe = frontmatter(en);
@@ -46,27 +46,27 @@ export function checkPair(vi, en) {
   for (const k of SAME_FM) if (fv[k] !== fe[k]) err.push(`frontmatter ${k}: "${fe[k]}" ≠ "${fv[k]}"`);
   const h = heads(en);
   const want = EN_HEADS.map((t, i) => `## ${i + 1}. ${t}`);
-  if (h.join('\n') !== want.join('\n')) err.push(`tiêu đề mục sai: ${JSON.stringify(h)}`);
+  if (h.join('\n') !== want.join('\n')) err.push(`judul mục salah: ${JSON.stringify(h)}`);
   const sv = slotNames(vi).join(','); const se = slotNames(en).join(',');
   if (sv !== se) err.push(`tên ô §3 khác: [${se}] ≠ [${sv}]`);
   const missingHex = hexes(vi).filter((x) => !hexes(en).includes(x));
-  if (missingHex.length) err.push(`thiếu mã màu: ${missingHex.join(' ')}`);
+  if (missingHex.length) err.push(`kurang mã màu: ${missingHex.join(' ')}`);
   const viLines = norm(en).split('\n').map((l, i) => [i + 1, l]).filter(([, l]) => VI.test(l.replace(/`[^`]*`/g, '')));
-  if (viLines.length) err.push(`còn chữ tiếng Việt ở dòng ${viLines.slice(0, 5).map(([i]) => i).join(', ')}${viLines.length > 5 ? '…' : ''}`);
+  if (viLines.length) err.push(`còn teks tiếng Việt ở dòng ${viLines.slice(0, 5).map(([i]) => i).join(', ')}${viLines.length > 5 ? '…' : ''}`);
   const r = norm(en).length / norm(vi).length;
-  if (r < 0.75 || r > 1.35) err.push(`độ dài lệch: ${(r * 100).toFixed(0)}% bản Việt`);
+  if (r < 0.75 || r > 1.35) err.push(`panjang lệch: ${(r * 100).toFixed(0)}% bản Việt`);
   return err;
 }
 
-export const SYSTEM = `You translate video-template "guidance" files from Vietnamese to English for an AI that builds animated video scenes. Output ONLY the translated Markdown file, no code fences, no commentary.
+export const SYSTEM = `You translate video-template "guidance" files from Bahasa Indonesia to English for an AI that builds animated video scenes. Output ONLY the translated Markdown file, no code fences, no commentary.
 Rules:
 1. Keep the YAML frontmatter keys and order. Translate only the values of "title" and "genre"; copy id, category, technique, difficulty, aspect, duration_s, narration exactly.
 2. Section headings must be exactly, in this order: ${EN_HEADS.map((t, i) => `"## ${i + 1}. ${t}"`).join(', ')}. Translate "###" sub-headings normally.
 3. In §3 the table's first column holds slot names (snake_case identifiers like tieu_de, gia_moi): copy them EXACTLY, do not translate them. Translate the other columns. The first line of §3 must be: "Examples only show the slot format; do not copy the examples into the video."
 4. Rewrite every example value (in §3 and anywhere else) as natural, neutral English of similar length and role. Placeholders like <tên quán> become <shop name>. Character limits stay the same numbers.
-5. Copy exactly: hex colors, CSS/JS identifiers and anything in backticks (except Vietnamese words inside backticks, which you translate), numbers, percentages, pixel sizes, font names, file paths, AUTHORING § references.
+5. Copy exactly: hex colors, CSS/JS identifiers and anything in backticks (except Bahasa Indonesia words inside backticks, which you translate), numbers, percentages, pixel sizes, font names, file paths, AUTHORING § references.
 6. Use a decimal point instead of a decimal comma (0,5s → 0.5s). Prices in examples use $ (e.g. 590K → $59), not "K" or "đ".
-7. "(đoán)" → "(guess)". Keep tables, bullet structure and line breaks the same as the source. No Vietnamese characters may remain except inside the slot names.
+7. "(đoán)" → "(guess)". Keep tables, bullet structure and line breaks the same as the source. No Bahasa Indonesia characters may remain except inside the slot names.
 8. Do not add brand names, people or facts that are not in the source.`;
 
 const arg = (name, def = null) => { const i = process.argv.indexOf(name); return i > 0 ? process.argv[i + 1] : def; };
@@ -89,14 +89,14 @@ if (cmd === 'prep') {
   console.log(`${todo.length} mẫu → ${out}`);
 } else if (cmd === 'apply') {
   const file = process.argv[3];
-  if (!file) { console.error('thiếu file JSONL đầu ra'); process.exit(2); }
+  if (!file) { console.error('kurang file JSONL đầu ra'); process.exit(2); }
   fs.mkdirSync(GUIDANCE_EN_DIR, { recursive: true });
   let ok = 0; let bad = 0;
   for (const line of fs.readFileSync(file, 'utf8').split('\n').filter((l) => l.trim())) {
     const r = JSON.parse(line);
     const id = String(r.id).padStart(3, '0');
-    if (!r.ok || !r.output) { console.log(`FAIL ${id}: công cụ dịch lỗi ${r.error || ''}`); bad++; continue; }
-    if (fs.existsSync(enFile(id)) && !process.argv.includes('--force')) { console.log(`SKIP ${id}: đã có bản Anh (--force để ghi đè)`); continue; }
+    if (!r.ok || !r.output) { console.log(`FAIL ${id}: alat dịch galat ${r.error || ''}`); bad++; continue; }
+    if (fs.existsSync(enFile(id)) && !process.argv.includes('--force')) { console.log(`SKIP ${id}: sudah ada bản Anh (--force để tulis đè)`); continue; }
     const en = strip(r.output);
     const err = checkPair(viOf(id), en);
     if (err.length) {
@@ -107,7 +107,7 @@ if (cmd === 'prep') {
     fs.writeFileSync(enFile(id), en);
     console.log(`PASS ${id}`); ok++;
   }
-  console.log(`ghi ${ok}, lỗi ${bad}`);
+  console.log(`tulis ${ok}, galat ${bad}`);
   process.exit(bad ? 1 : 0);
 } else if (cmd === 'check') {
   let bad = 0; let n = 0;
@@ -118,8 +118,8 @@ if (cmd === 'prep') {
     console.log(err.length ? `FAIL ${id}: ${err.join('; ')}` : `PASS ${id}`);
     if (err.length) bad++;
   }
-  console.log(`${n} bản Anh, ${bad} lỗi`);
+  console.log(`${n} bản Anh, ${bad} galat`);
   process.exit(bad ? 1 : 0);
 } else if (main) {
-  console.log('dùng: node scripts/guidance-en.mjs prep|apply <out.jsonl>|check  [--ids 016,017]');
+  console.log('pakai: node scripts/guidance-en.mjs prep|apply <out.jsonl>|check  [--ids 016,017]');
 }

@@ -1,10 +1,10 @@
-"""Đọc danh sách câu tiếng Anh bằng Kokoro-82M (Apache-2.0, chạy trên máy), nạp mô hình 1 lần.
+"""Membaca daftar kalimat bahasa Inggris dengan Kokoro-82M (Apache-2.0, lokal), memuat model 1 kali.
 
   python engine/audio/tts_kokoro.py <jobs.json>
-  jobs.json: [{"text": "...", "out": "đường/dẫn.wav", "voice": "af_heart"}, ...]
-Giọng bắt đầu bằng "a" = giọng Mỹ, "b" = giọng Anh (af_/am_/bf_/bm_ = nữ/nam). WAV 24 kHz mono.
-In 1 dòng JSON mỗi câu xong: {"out": ..., "ok": true} hoặc {"out": ..., "ok": false, "error": ...}.
-Cài: pip install kokoro soundfile (lần đầu tải ~330 MB mô hình từ Hugging Face).
+  jobs.json: [{"text": "...", "out": "path/ke/file.wav", "voice": "af_heart"}, ...]
+Suara diawali "a" = aksen AS, "b" = aksen Inggris (af_/am_/bf_/bm_ = perempuan/laki-laki). WAV 24 kHz mono.
+Cetak 1 baris JSON per kalimat selesai: {"out": ..., "ok": true} atau {"out": ..., "ok": false, "error": ...}.
+Instal: pip install kokoro soundfile (unduh pertama kali ~330 MB model dari Hugging Face).
 """
 import json
 import os
@@ -42,10 +42,10 @@ def main():
             parts = []
             for r in pipe(voice)(j["text"], voice=voice, speed=float(j.get("speed") or 1)):
                 if r.audio is not None:
-                    # .tolist(): torch cũ build với numpy 1.x không .numpy() được trên numpy 2
+                    # .tolist(): build torch lama dengan numpy 1.x tidak mendukung .numpy() di numpy 2
                     parts.append(np.asarray(r.audio.tolist(), dtype=np.float32))
             if not parts:
-                raise RuntimeError("Kokoro không ra âm thanh")
+                raise RuntimeError("Kokoro tidak menghasilkan audio")
             sf.write(j["out"], np.concatenate(parts), SR)
         except Exception as e:  # noqa: BLE001
             err = f"{type(e).__name__}: {e}"

@@ -1,10 +1,10 @@
-// Tiện ích chung của Studio + màn tạo mới. Chữ từ server chỉ vào DOM qua textContent (luật P2): el(tag, cls, text).
+// Tiện ích chung của Studio + màn buat baru. Chữ từ server chỉ vào DOM qua textContent (luật P2): el(tag, cls, text).
 export const $ = (s, r = document) => r.querySelector(s);
 export const $$ = (s, r = document) => [...r.querySelectorAll(s)];
 export const I = window.I18N;
 export const t = (k, v) => I.t(k, v);
 
-/** Tạo phần tử; text đi qua textContent. attrs: {data-*, aria-*, type…} (giá trị là chuỗi, không phải HTML). */
+/** Tạo elemen; text đi qua textContent. attrs: {data-*, aria-*, type…} (giá trị là chuỗi, không phải HTML). */
 export function el(tag, cls, text, attrs) {
   const e = document.createElement(tag);
   if (cls) e.className = cls;
@@ -12,10 +12,10 @@ export function el(tag, cls, text, attrs) {
   if (attrs) for (const [k, v] of Object.entries(attrs)) if (v != null && v !== false) e.setAttribute(k, v === true ? '' : String(v));
   return e;
 }
-/** Phần tử có chữ dịch được: data-i18n (I18N.apply đổi lại khi đổi VI/EN). */
+/** Phần tử có teks dịch được: data-i18n (I18N.apply đổi lại khi đổi VI/EN). */
 export function tx(tag, cls, key, attrs) { const e = el(tag, cls, t(key), attrs); e.dataset.i18n = key; return e; }
 
-// bộ icon nét (Lucide-like), hằng số của app — không có dữ liệu người dùng
+// bộ icon nét (Lucide-like), hằng số của app — tidak ada data pengguna
 const P = {
   back: 'M12 19l-7-7 7-7M19 12H5',
   cap: 'M5 5h14a3 3 0 0 1 3 3v8a3 3 0 0 1-3 3H5a3 3 0 0 1-3-3V8a3 3 0 0 1 3-3zM7 14.5h4M14 14.5h3M7 10.5h2M12 10.5h5',
@@ -82,7 +82,7 @@ export const fmtT = (s) => { const x = Math.max(0, Math.round(s * 10) / 10); con
 export const fmtDur = (s) => { const x = Math.max(0, Math.round(s)); return `${Math.floor(x / 60)}:${String(x % 60).padStart(2, '0')}`; };
 export const fmtDb = (x) => `${x > 0 ? '+' : x < 0 ? '−' : ''}${Math.abs(x)} dB`;
 export const fmtMB = (b) => (b >= 1e9 ? (b / 1e9).toFixed(2) + ' GB' : Math.max(1, Math.round(b / 1e6)) + ' MB');
-/** chỉ nhận đường dẫn cùng gốc ("/edits/…"), không nhận javascript:, //host… */
+/** chỉ nhận path cùng gốc ("/edits/…"), không nhận javascript:, //host… */
 export const safeUrl = (u) => (typeof u === 'string' && /^\/(?!\/)/.test(u) ? u : null);
 export const ID_RE = /^[\w-]{1,80}$/;
 
@@ -100,8 +100,8 @@ export async function postJSON(url, body) {
 }
 export const store = {
   get(k, d = null) { try { const v = localStorage.getItem(k); return v == null ? d : JSON.parse(v); } catch { return d; } },
-  set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch { /* đầy / riêng tư: bỏ qua */ } },
-  del(k) { try { localStorage.removeItem(k); } catch { /* bỏ qua */ } },
+  set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch { /* đầy / pribadi: lewati */ } },
+  del(k) { try { localStorage.removeItem(k); } catch { /* lewati */ } },
 };
 /** "*Giá* tăng" → [{w, hi}] (như edit/manual.mjs lineTokens) */
 export function tokens(text) {
@@ -111,7 +111,7 @@ export function tokens(text) {
 }
 export const untokens = (ws) => ws.map((w) => (w.hi ? `*${w.w}*` : w.w)).join(' ');
 export const plain = (text) => String(text).replace(/\*/g, '');
-/** Gắn chữ (có chữ nhấn) vào phần tử: chữ nhấn bọc <em>, tất cả qua textContent. */
+/** Gắn teks (có teks nhấn) vào elemen: teks nhấn bọc <em>, semua qua textContent. */
 export function paintWords(node, text, { hiClass = null } = {}) {
   const ws = tokens(text);
   node.replaceChildren();

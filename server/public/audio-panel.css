@@ -1,4 +1,4 @@
-/* Khối "Âm thanh" (audio-panel.js). Dùng token màu của style.css. */
+/* Blok "Audio" (audio-panel.js). Menggunakan token warna dari style.css. */
 .ap { margin-top: 16px; padding: 16px; border: 1px solid var(--line); border-radius: var(--r); background: var(--panel); }
 .ap-title { font: 700 18px/1.2 var(--cond); text-transform: uppercase; letter-spacing: .03em; margin-bottom: 4px; }
 .ap-row { display: flex; gap: 8px; align-items: center; }

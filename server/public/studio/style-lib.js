@@ -1,21 +1,21 @@
-// Thẻ "kiểu edit" dùng chung: thư viện ở bước 1 (xem trước khi có clip) + lưới chọn ở bước 2, và hộp chi tiết (demo lớn,
-// mô tả, đặc điểm đọc từ preset). Không giữ trạng thái: ai gọi thì truyền vào kiểu đang chọn / có clip chưa.
+// Thẻ "gaya edit" pakai chung: thư viện ở langkah 1 (pratinjau khi có clip) + lưới pilih ở langkah 2, và hộp detail (demo lớn,
+// mô tả, đặc điểm baca từ preset). Không giữ status: ai panggil thì truyền vào kiểu đang pilih / có clip chưa.
 // Dữ liệu từ GET /api/edit-options (styles[]: name, summary, fit, about, demo, thumb, traits). Chữ từ server chỉ qua textContent (P2, L9).
 import { $, el, t, I, safeUrl, icon } from './util.js';
 
 const HEX = /^#[0-9A-Fa-f]{6}$/;
 const SRC = ['builtin', 'local', 'pack'];
 export const srcOf = (s) => (SRC.includes(s?.source) ? s.source : 'builtin');
-const en = () => I.lang === 'en';
+const en = () => I.lang === 'en' || I.lang === 'id'; // belum ada bản id: ID lamang pakai teks _en thay vì bản Việt gốc
 export const styleName = (s) => (en() && s.nameEn ? s.nameEn : s.name);
 export const styleSummary = (s) => (en() && s.summaryEn ? s.summaryEn : s.summary);
-/** "Hợp với": loại nội dung hợp kiểu này (không có thì dùng tóm tắt). */
+/** "Hợp với": loại konten hợp kiểu này (tidak ada thì pakai tóm matikan). */
 export const styleFit = (s) => (en() ? s.fitEn || s.summaryEn || s.summary : s.fit || s.summary) || '';
-/** Mô tả đầy đủ: đoạn đầu phần hướng dẫn (VI) / aboutEn (EN). */
+/** Mô tả lengkap: đoạn đầu phần panduan (VI) / aboutEn (EN). */
 export const styleAbout = (s) => (en() ? s.aboutEn || s.summaryEn || s.summary : s.about || s.summary) || '';
 const reduced = () => window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
 
-// ---- đặc điểm (đọc từ preset ở server: edit/jobs.mjs styleTraits) ----
+// ---- đặc điểm (baca từ preset ở server: edit/jobs.mjs styleTraits) ----
 const range = (r) => (Array.isArray(r) && r.length === 2 ? { a: r[0], b: r[1] } : null);
 const cap1 = (x) => String(x).charAt(0).toUpperCase() + String(x).slice(1);
 function gfxText(tr) {
@@ -34,11 +34,11 @@ function capText(tr) {
   if (tr.karaoke) parts.push(t('lib.cap.karaoke'));
   return cap1(parts.join(', '));
 }
-/** Tên nhạc nền đã dịch (lib.m.<id>), id lạ thì viết hoa chữ đầu. */
+/** Tên musik latar đã dịch (lib.m.<id>), id lạ thì tulis hoa teks đầu. */
 export const musicName = (id) => { const k = 'lib.m.' + id; const v = t(k); return v === k ? cap1(id) : v; };
 const lenText = (tr) => { const r = range(tr.len); return !r ? t('lib.len.auto') : r.a === r.b ? t('lib.len.one', r) : t('lib.len.range', r); };
 
-/** Các dòng đặc điểm cho hộp chi tiết: [{k, label, value}]. Kiểu không có traits (gói cũ) → []. */
+/** Các dòng đặc điểm cho hộp detail: [{k, label, value}]. Kiểu tidak ada traits (gói lama) → []. */
 export function traitRows(s) {
   const tr = s.traits; if (!tr) return [];
   const rows = [];
@@ -52,7 +52,7 @@ export function traitRows(s) {
   if (tr.music) rows.push(['music', musicName(tr.music)]);
   return rows.map(([k, value]) => ({ k, label: t('lib.t.' + k), value }));
 }
-/** 3 nhãn ngắn trên thẻ: nhịp · nét phụ đề/đồ hoạ · độ dài. */
+/** 3 nhãn pendek trên thẻ: nhịp · nét subtitle/đồ hoạ · panjang. */
 export function traitChips(s) {
   const tr = s.traits; if (!tr) return [];
   const out = [];
@@ -78,9 +78,9 @@ function picOf(s) {
   return pic;
 }
 /**
- * Thẻ một kiểu edit.
- *  variant 'pick' (bước 2): radio trong radiogroup, bấm = chọn.
- *  variant 'lib'  (thư viện bước 1): nút mở chi tiết (và chọn kiểu), có "hợp với" + nhãn đặc điểm.
+ * Thẻ một gaya edit.
+ *  variant 'pick' (langkah 2): radio trong radiogroup, klik = pilih.
+ *  variant 'lib'  (thư viện langkah 1): nút buka detail (và pilih kiểu), có "hợp với" + nhãn đặc điểm.
  */
 export function styleCard(s, { on = false, variant = 'pick' } = {}) {
   const lib = variant === 'lib';
@@ -102,12 +102,12 @@ export function styleCard(s, { on = false, variant = 'pick' } = {}) {
   b.append(picOf(s), body);
   return b;
 }
-/** Thẻ thư viện: nhãn đọc màn hình + aria-current theo trạng thái đang chọn. */
+/** Thẻ thư viện: nhãn baca layar + aria-current theo status đang pilih. */
 function libAria(b, on) {
   b.setAttribute('aria-label', t('lib.cardAria', { name: b.dataset.ariaName, fit: b.dataset.ariaFit, on }) + (b.dataset.ariaSrc || ''));
   if (on) b.setAttribute('aria-current', 'true'); else b.removeAttribute('aria-current');
 }
-/** Đánh dấu thẻ đang chọn trong một lưới (không vẽ lại): lớp .on + aria-checked (bước 2) / aria-current + nhãn (thư viện). */
+/** Đánh dấu thẻ đang pilih trong một lưới (không vẽ lại): lớp .on + aria-checked (langkah 2) / aria-current + nhãn (thư viện). */
 export function markCards(root, id) {
   root.querySelectorAll('.sty').forEach((x) => {
     const on = x.dataset.id === id;
@@ -117,8 +117,8 @@ export function markCards(root, id) {
   });
 }
 
-// ---- demo động khi rê chuột / focus bàn phím (không tự chạy nếu người dùng tắt chuyển động) ----
-let playingCard = null; // cả trang chỉ 1 demo chạy
+// ---- demo động khi rê chuột / focus bàn phím (không tự jalankan nếu pengguna matikan gerakan) ----
+let playingCard = null; // cả trang chỉ 1 demo jalankan
 function startDemo(card) {
   const src = safeUrl(card.dataset.demo); if (!src || reduced()) return;
   if (playingCard && playingCard !== card) stopDemo(playingCard);
@@ -134,9 +134,9 @@ function stopDemo(card) {
   pic.classList.remove('playing');
   pic.querySelectorAll('video').forEach((v) => { v.pause(); v.removeAttribute('src'); v.load(); v.remove(); });
 }
-/** Dừng demo đang chạy trên thẻ (nếu có). */
+/** Dừng demo sedang berjalan trên thẻ (nếu có). */
 export function stopAllDemos() { if (playingCard) stopDemo(playingCard); }
-/** Gắn 1 lần cho mỗi lưới (event delegation, lưới vẽ lại vẫn chạy). */
+/** Gắn 1 lần cho mỗi lưới (event delegation, lưới vẽ lại vẫn jalankan). */
 export function wireDemoHover(root) {
   root.addEventListener('pointerover', (e) => { if (e.pointerType === 'touch') return; const c = e.target.closest('.sty'); if (c && !c.contains(e.relatedTarget)) startDemo(c); });
   root.addEventListener('pointerout', (e) => { const c = e.target.closest('.sty'); if (c && !c.contains(e.relatedTarget)) stopDemo(c); });
@@ -144,7 +144,7 @@ export function wireDemoHover(root) {
   root.addEventListener('focusout', (e) => { const c = e.target.closest('.sty'); if (c) stopDemo(c); });
 }
 
-// ---- hộp chi tiết ----
+// ---- hộp detail ----
 let dlg = null; let onUseCb = null; let returnFocusCb = null;
 function ensureDialog() {
   if (dlg) return dlg;
@@ -152,17 +152,17 @@ function ensureDialog() {
   dlg.id = 'styDlg';
   dlg.addEventListener('close', () => {
     const v = $('video', dlg); if (v) { v.pause(); v.removeAttribute('src'); v.load(); }
-    // focus không rơi về BODY: về thẻ bên gọi chỉ định (vd thẻ đang chọn ở bước 2)
+    // focus không rơi về BODY: về thẻ bên panggil chỉ định (vd thẻ đang pilih ở langkah 2)
     const back = returnFocusCb?.(); returnFocusCb = null;
     if (back?.isConnected) back.focus();
   });
-  dlg.addEventListener('click', (e) => { if (e.target === dlg) dlg.close(); }); // bấm nền tối = đóng
+  dlg.addEventListener('click', (e) => { if (e.target === dlg) dlg.close(); }); // klik nền tối = tutup
   document.body.append(dlg);
   return dlg;
 }
 /**
- * Mở chi tiết một kiểu. opts: { hasClip: đã có clip?, onUse(s): bấm nút chính, returnFocus(): phần tử nhận focus khi đóng }.
- * Nút chính: chưa có clip → "Chọn clip để dựng kiểu này" (gọi onUse, bên gọi mở chọn file); có clip → "Dùng kiểu này".
+ * Mở detail một kiểu. opts: { hasClip: sudah ada clip?, onUse(s): klik nút chính, returnFocus(): elemen nhận focus khi tutup }.
+ * Nút chính: belum ada clip → "Chọn clip để dựng kiểu này" (panggil onUse, bên panggil buka pilih file); có clip → "Dùng kiểu này".
  */
 export function openStyleDetail(s, { hasClip = false, onUse = null, returnFocus = null } = {}) {
   const d = ensureDialog(); onUseCb = onUse; returnFocusCb = returnFocus;

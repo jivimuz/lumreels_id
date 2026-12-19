@@ -1,25 +1,25 @@
-# Soát + sửa bản dịch guidance Việt → Anh
+# Audit + perbaikan terjemahan guidance Vietnam → Inggris
 
-Mỗi mẫu: so `templates/guidance/<id>.md` (gốc) với `templates/guidance-en/<id>.md` (bản dịch). Luật dịch gốc: hằng `SYSTEM` trong `scripts/guidance-en.mjs`.
-Chỉ sửa file trong `templates/guidance-en/`. Không đọc `.env`. Không commit.
+Setiap template: bandingkan `templates/guidance/<id>.md` (sumber) dengan `templates/guidance-en/<id>.md` (terjemahan). Aturan terjemahan sumber: konstanta `SYSTEM` di `scripts/guidance-en.mjs`.
+Hanya edit file di dalam `templates/guidance-en/`. Jangan baca `.env`. Jangan commit.
 
-## Phải bắt và SỬA (lỗi làm video sai)
-1. **Màu**: tên màu bằng chữ phải khớp gốc VÀ khớp mã hex đi kèm (vd "xanh" trong tiếng Việt có thể là xanh lá hoặc xanh dương — nhìn mã hex mà chọn green/blue). Không được mất màu (vd "gạch đỏ" → "red strike-through").
-2. **Số**: mọi số trong gốc (px, giây, %, số lượng, giờ, giá trị trong ví dụ) phải còn và đúng. Giờ giữ dạng 24h như gốc (21:00, không đổi 9 PM). Ví dụ có số 0 (vd "0 ĐỒNG") phải giữ số 0 ("$0"). Được phép: 0,5 → 0.5; giá VNĐ ví dụ → $.
-3. **Nghĩa**: thiếu câu/ý, dịch sai thuật ngữ (vd "tua ▸▸" = fast-forward, không phải rewind; "bụp" = soft thump), sai hướng/vị trí/thứ tự, sai mốc thời gian §6.
-4. **Giới hạn ký tự**: mỗi giá trị ví dụ ở §3 (và ví dụ chữ trên màn ở chỗ khác) phải ≤ giới hạn của ô đó. Đếm thật. Vượt thì viết ngắn lại cho tự nhiên.
-5. Câu đọc gượng, khó hiểu → viết lại cho rõ.
+## Harus ditemukan dan DIPERBAIKI (kesalahan yang membuat video salah)
+1. **Warna**: nama warna harus cocok dengan sumber DAN cocok dengan kode hex terkait (mis. "xanh" dalam bahasa Vietnam bisa berarti hijau atau biru — lihat kode hex untuk memilih green/blue). Jangan sampai warna hilang (mis. "gạch đỏ" → "red strike-through").
+2. **Angka**: semua angka di sumber (px, detik, %, jumlah, jam, nilai contoh) harus ada dan benar. Jam tetap format 24 jam seperti sumber (21:00, bukan 9 PM). Contoh dengan angka 0 (mis. "0 ĐỒNG") harus mempertahankan angka 0 ("$0"). Diperbolehkan: 0,5 → 0.5; contoh harga VNĐ → $.
+3. **Makna**: kalimat/poin hilang, salah terjemahan istilah (mis. "tua ▸▸" = fast-forward, bukan rewind; "bụp" = soft thump), salah arah/posisi/urutan, salah penanda waktu §6.
+4. **Batas karakter**: setiap nilai contoh di §3 (dan contoh teks di layar lainnya) harus ≤ batas slot tersebut. Hitung dengan teliti. Jika melebihi, persingkat secara alami.
+5. Kalimat yang kaku atau sulit dipahami → tulis ulang agar jelas.
 
-## Bỏ qua
-- "1 lần" → "once", "2 bên" → "both sides" khi nghĩa không đổi.
-- Khác biệt văn phong nhỏ.
+## Abaikan
+- "1 lần" → "once", "2 bên" → "both sides" jika maknanya tidak berubah.
+- Perbedaan gaya bahasa kecil.
 
-## Không được đổi
-Tên ô §3, 12 tiêu đề `## N.`, frontmatter key, mã hex, code trong backtick.
+## Tidak boleh diubah
+Nama slot §3, 12 judul `## N.`, kunci frontmatter, kode hex, kode dalam backtick.
 
-## Xong
-Chạy `node scripts/guidance-en.mjs check --ids <các id của mày>` phải PASS hết.
-Báo lại ngắn: mỗi id một dòng (OK / đã sửa N chỗ: liệt kê ngắn loại lỗi), tổng số lỗi nặng đã sửa.
+## Selesalah
+Jalankan `node scripts/guidance-en.mjs check --ids <id Anda>` dan pastikan semuanya PASS.
+Laporkan singkat: satu baris per id (OK / diperbaiki N bagian: daftar singkat jenis kesalahan), total kesalahan besar yang diperbaiki.
 
-## Lỗi Codex đã thấy (sửa nếu id thuộc đợt của mày)
-Xem `C:\Users\namnt\AppData\Local\Temp\claude\3c7f5b1c345152ec\28577171-1770-4908-a03e-0a9540c0d1dd\scratchpad\codex-guidance-en-qa.txt` cho id 135 003 107 119 021 089 032 040 017 090.
+## Kesalahan yang ditemukan Codex (perbaiki jika id termasuk batch Anda)
+Lihat `C:\Users\namnt\AppData\Local\Temp\claude\3c7f5b1c345152ec\28577171-1770-4908-a03e-0a9540c0d1dd\scratchpad\codex-guidance-en-qa.txt` untuk id 135 003 107 119 021 089 032 040 017 090.

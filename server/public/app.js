@@ -1,4 +1,4 @@
-// UI 1 trang: lưới mẫu, ô nội dung, danh sách job. Không framework. Chữ giao diện lấy từ i18n.js (window.I18N).
+// UI 1 trang: lưới mẫu, ô konten, danh sách job. Không framework. Chữ antarmuka lấy từ i18n.js (window.I18N).
 (() => {
   const $ = (s, el = document) => el.querySelector(s);
   const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -8,15 +8,15 @@
   const RUNNING = ['queued', 'generating', 'previewing', 'rendering'];
   const CATS = ['faceless', 'ads', 'multi-style', 'viet-nam'];
   const catName = (c) => (CATS.includes(c) ? t('cat.' + c) : c);
-  // Tên / mô tả / thể loại mẫu theo ngôn ngữ giao diện: EN dùng name_en, blurb_en, genre_en (catalog.json), thiếu thì bản Việt.
-  const loc = (x, k) => (I.lang === 'en' && x?.[k + '_en']) || x?.[k] || '';
+  // Tên / mô tả / genre mẫu theo bahasa antarmuka: EN/ID pakai name_en, blurb_en, genre_en (catalog.json, belum ada bản id), kurang thì bản Việt.
+  const loc = (x, k) => ((I.lang === 'en' || I.lang === 'id') && x?.[k + '_en']) || x?.[k] || '';
   const tplName = (x) => loc(x, 'name');
   const tplBlurb = (x) => loc(x, 'blurb');
-  // Nhãn nguồn của mẫu (L13): gốc / của tôi (tự tạo) / cộng đồng (gói nhập). Chữ của gói chỉ vào textContent (L9).
+  // Nhãn nguồn của mẫu (L13): gốc / của tôi (tự buat) / cộng đồng (gói impor). Chữ của gói chỉ vào textContent (L9).
   const SOURCES = ['builtin', 'local', 'pack'];
   const srcOf = (x) => (SOURCES.includes(x?.source) ? x.source : 'builtin');
   const srcLabel = (x) => t('src.' + srcOf(x));
-  /** Tạo phần tử: props {class, text, attrs:{}, data:{}}; con là phần tử hoặc chuỗi (thành nút chữ). */
+  /** Tạo elemen: props {class, text, attrs:{}, data:{}}; con là elemen hoặc chuỗi (thành nút teks). */
   function h(tag, props = {}, ...kids) {
     const el = document.createElement(tag);
     if (props.class) el.className = props.class;
@@ -29,38 +29,38 @@
   const srcBadge = (x) => h('span', { class: 'src src-' + srcOf(x), text: srcLabel(x) });
   const modeLabel = (m) => ({ auto: t('modeLabel.auto'), api: 'Claude API', claude: 'Claude Code', manual: t('modeLabel.manual') }[m]);
   const fmtTime = (iso) => new Date(iso).toLocaleString(I.locale, { hour: '2-digit', minute: '2-digit', day: '2-digit', month: '2-digit', year: 'numeric' });
-  // datetime-local trả giờ máy không múi giờ → đổi sang ISO có múi giờ để server hiểu đúng.
+  // datetime-local kembalikan giờ máy không múi giờ → đổi sang ISO có múi giờ để server hiểu benar.
   const runAtValue = () => { const v = $('#runAt').value; return v ? new Date(v).toISOString() : undefined; };
 
-  // Thời lượng: số giây (90, 90s) hoặc phút:giây (1:30). Cùng luật với generator/jobs.mjs parseDuration.
+  // Durasi: số detik (90, 90s) hoặc menit:detik (1:30). Cùng luật với generator/jobs.mjs parseDuration.
   const DUR_MIN = 3, DUR_MAX = 600;
   function parseDur(v) {
     const s0 = String(v ?? '').trim().toLowerCase().replace(/\s+/g, '');
     if (!s0) return { error: t('dur.errEmpty') };
     let m, s;
-    if ((m = /^(\d{1,4})(?:s|giây|giay)?$/.exec(s0))) s = Number(m[1]);
+    if ((m = /^(\d{1,4})(?:s|detik|giay)?$/.exec(s0))) s = Number(m[1]);
     else if ((m = /^(\d{1,2}):([0-5]\d)$/.exec(s0))) s = Number(m[1]) * 60 + Number(m[2]);
-    else if ((m = /^(\d{1,2})(?:m|p|phút|phut)$/.exec(s0))) s = Number(m[1]) * 60;
+    else if ((m = /^(\d{1,2})(?:m|p|menit|phut)$/.exec(s0))) s = Number(m[1]) * 60;
     else return { error: t('dur.errFmt') };
     if (s < DUR_MIN) return { error: t('dur.errMin') };
     if (s > DUR_MAX) return { error: t('dur.errMax') };
     return { s };
   }
   const fmtDur = (s) => (s < 60 ? `${s}s` : `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`);
-  // Khoảng thời gian ước tính: "40–120 giây", "4–11 phút", "2–5 giờ"… (đơn vị theo đầu trên)
+  // Khoảng thời gian ước tính: "40–120 detik", "4–11 menit", "2–5 giờ"… (đơn vị theo đầu trên)
   const dec = (x) => x.toFixed(1).replace('.', t('num.dec'));
   const fmtRange = (a, b) => (b < 120 ? `${Math.round(a)}–${Math.round(b)} ${t('unit.sec')}`
     : b < 7200 ? `${Math.max(1, Math.round(a / 60))}–${Math.round(b / 60)} ${t('unit.min')}` : `${dec(a / 3600)}–${dec(b / 3600)} ${t('unit.hour')}`);
   const durS = () => parseDur($('#duration').value).s;
 
-  // Tỉ lệ khung: 9:16 (mặc định) · 16:9 · 4:3 · 3:4 — cùng bảng với engine/ratio.mjs
+  // Tỉ lệ khung: 9:16 (default) · 16:9 · 4:3 · 3:4 — cùng bảng với engine/ratio.mjs
   const RATIO_DIMS = { '9:16': [1080, 1920], '16:9': [1920, 1080], '4:3': [1440, 1080], '3:4': [1080, 1440] };
   let ratio = '9:16';
-  try { const r = localStorage.getItem('lumreels.ratio'); if (RATIO_DIMS[r]) ratio = r; } catch { /* bỏ qua */ }
+  try { const r = localStorage.getItem('lumreels.ratio'); if (RATIO_DIMS[r]) ratio = r; } catch { /* lewati */ }
   function setRatio(r, focus) {
     if (!RATIO_DIMS[r]) return;
     ratio = r;
-    try { localStorage.setItem('lumreels.ratio', r); } catch { /* bỏ qua */ }
+    try { localStorage.setItem('lumreels.ratio', r); } catch { /* lewati */ }
     document.querySelectorAll('.ratio[data-ratio]').forEach((b) => { const on = b.dataset.ratio === r; b.classList.toggle('on', on); b.setAttribute('aria-checked', String(on)); b.tabIndex = on ? 0 : -1; if (on && focus) b.focus(); });
     paintRatio();
   }
@@ -78,22 +78,31 @@
     setRatio(ids[(i + keys[e.key] + ids.length) % ids.length], true);
   });
 
-  // Bản hướng dẫn mẫu AI đọc: auto (theo ngôn ngữ nội dung) · vi · en. Chữ trên video luôn theo ngôn ngữ nội dung.
-  // Cùng luật đoán ngôn ngữ với engine/audio/voice.mjs detectLang.
-  const GLANGS = ['auto', 'vi', 'en'];
+  // Bản panduan mẫu AI baca: auto (theo bahasa konten) · id · en. Chữ trên video luôn theo bahasa konten.
+  // Cùng luật đoán bahasa với engine/audio/voice.mjs detectLang.
+  const GLANGS = ['auto', 'id', 'en'];
   const VI_CHARS = /[ăâđêôơưạảãấầẩẫậắằẳẵặẹẻẽếềểễệỉĩịọỏõốồổỗộớờởỡợụủũứừửữựỳỵỷỹ]/i;
-  const contentLang = () => { const s = $('#content').value; return VI_CHARS.test(s) ? 'vi' : /[a-z]{2}/i.test(s) ? 'en' : 'vi'; };
+  const ID_WORDS = /\b(yang|dan|untuk|dengan|adalah|tidak|akan|dari|pada|juga|atau|karena|jika|saat|bisa|dalam|kami|anda|kita|mereka|ini|itu|saya|nya|di|ke|ya|cara|uang|bulan|tahun|hari|murah|mahal|cepat|mudah|sehat|makan|makanan|minuman|kerja|rumah|anak|baru|besar|kecil|produk|jualan|resep|diskon|promo|gratis|setiap|banyak|sekali|sudah|belum|harus|ingin|mau|lagi|sama|lebih|paling|orang|usaha|bisnis)\b/gi;
+  const EN_WORDS = /\b(the|and|for|with|is|are|to|of|in|on|this|that|your|you|we|our|it|not|from|will)\b/gi;
+  const contentLang = () => {
+    const s = $('#content').value;
+    if (VI_CHARS.test(s)) return 'vi';
+    if (!/[a-z]{2}/i.test(s)) return 'vi';
+    const idScore = (s.match(ID_WORDS) || []).length;
+    const enScore = (s.match(EN_WORDS) || []).length;
+    return idScore > enScore ? 'id' : 'en';
+  };
   let glang = 'auto';
-  try { const g = localStorage.getItem('lumreels.guidanceLang'); if (GLANGS.includes(g)) glang = g; } catch { /* bỏ qua */ }
+  try { const g = localStorage.getItem('lumreels.guidanceLang'); if (GLANGS.includes(g)) glang = g; } catch { /* lewati */ }
   function setGlang(g, focus) {
     if (!GLANGS.includes(g)) return;
     glang = g;
-    try { localStorage.setItem('lumreels.guidanceLang', g); } catch { /* bỏ qua */ }
+    try { localStorage.setItem('lumreels.guidanceLang', g); } catch { /* lewati */ }
     document.querySelectorAll('.glang[data-glang]').forEach((b) => { const on = b.dataset.glang === g; b.classList.toggle('on', on); b.setAttribute('aria-checked', String(on)); b.tabIndex = on ? 0 : -1; if (on && focus) b.focus(); });
     paintGlang();
   }
   function paintGlang() {
-    // mẫu gói/nháp không có bản Anh (hasEn false); chưa chọn mẫu thì không báo "chưa dịch"
+    // mẫu gói/nháp tidak ada bản Anh (hasEn false); chưa pilih mẫu thì không báo "chưa dịch"
     const missing = picks.filter((x) => !x.hasEn).map((x) => shortId(x));
     $('#glangMiss').hidden = !missing.length;
     const lang = contentLang();
@@ -117,7 +126,7 @@
 
   let templates = [];
   let templatesState = 'loading'; // loading | ok | error
-  // Mẫu đang chọn (theo thứ tự bấm). Chế độ thường: tối đa 1. "Chọn nhiều mẫu": tối đa MAX_PICK, mỗi mẫu 1 job.
+  // Mẫu đang pilih (theo urutan klik). Mode thường: maksimal 1. "Chọn nhiều mẫu": maksimal MAX_PICK, mỗi mẫu 1 job.
   const MAX_PICK = 12;
   let picks = [];
   let multi = false;
@@ -130,7 +139,7 @@
   let showAll = false;
   let allJobsCount = 0;
 
-  // ---------- bản mới ----------
+  // ---------- versi baru ----------
   let update = null;
   function renderUpdate() {
     const box = $('#update-banner');
@@ -138,7 +147,7 @@
     if (!box || !u) return;
     const tx = box.querySelector('.ub-text');
     tx.textContent = '';
-    // u.changes[0] là tiêu đề commit (dữ liệu git), giữ nguyên
+    // u.changes[0] là judul commit (data git), pertahankan
     tx.append(t('update.text', { n: u.behind, first: u.changes && u.changes[0] ? u.changes[0] : '' }));
     const c = document.createElement('code'); c.textContent = 'npm start';
     tx.append(c, t('update.after'));
@@ -151,19 +160,19 @@
     const box = $('#update-banner');
     if (!box || !u.ok || !u.behind) return;
     const key = 'lumreels-hide-update-' + (u.upstream || '') + '-' + u.behind;
-    try { if (localStorage.getItem(key)) return; } catch { /* bỏ qua */ }
+    try { if (localStorage.getItem(key)) return; } catch { /* lewati */ }
     update = u;
     renderUpdate();
     box.hidden = false;
-    box.querySelector('.ub-close').onclick = () => { box.hidden = true; try { localStorage.setItem(key, '1'); } catch { /* bỏ qua */ } };
+    box.querySelector('.ub-close').onclick = () => { box.hidden = true; try { localStorage.setItem(key, '1'); } catch { /* lewati */ } };
   }
   setTimeout(checkVersion, 1500);
 
   // ---------- gợi ý gắn sao ----------
-  // Hiện 1 lần, sau khi đã có video dựng xong: job mẫu done có out.mp4 (cùng cách đếm videosCount của doctor), hoặc bản
-  // Edit / reel cắt từ clip dài đã xuất (studio báo qua sự kiện 'lumreels:video-done'). Không hiện lúc mới cài.
-  // Bấm "Star", "Để sau" hoặc Esc (khi không có hộp thoại nào mở) đều ghi localStorage → không bao giờ hiện lại.
-  // Chỉ là 1 link; không gọi mạng ra ngoài, không theo dõi gì.
+  // Hiện 1 lần, setelah sudah ada video dựng xong: job mẫu done có out.mp4 (cùng cách đếm videosCount của doctor), hoặc bản
+  // Edit / reel cắt từ clip panjang đã ekspor (studio báo qua sự kiện 'lumreels:video-done'). Không tampilkan lúc baru pasang.
+  // Bấm "Star", "Để sau" hoặc Esc (khi tidak ada hộp thoại nào buka) đều tulis localStorage → không bao giờ tampilkan lại.
+  // Chỉ là 1 link; không panggil mạng ra ngoài, không pantau gì.
   const STAR_KEY = 'lumreels.starAsk';
   let starShown = false;
   function askStar() {
@@ -174,11 +183,11 @@
     starShown = true;
     const onKey = (e) => {
       if (e.key !== 'Escape' || box.hidden) return;
-      // Esc đang dùng để đóng hộp thoại / ô nhập khác thì để yên
+      // Esc đang pakai để tutup hộp thoại / ô impor khác thì để yên
       if (!box.contains(e.target) && (document.querySelector('dialog[open]') || e.target.closest?.('input, textarea, select, [contenteditable="true"]'))) return;
       close();
     };
-    const close = () => { box.hidden = true; document.removeEventListener('keydown', onKey); try { localStorage.setItem(STAR_KEY, 'done'); } catch { /* bỏ qua */ } };
+    const close = () => { box.hidden = true; document.removeEventListener('keydown', onKey); try { localStorage.setItem(STAR_KEY, 'done'); } catch { /* lewati */ } };
     box.querySelector('.sa-go').addEventListener('click', close);
     box.querySelector('.sa-later').addEventListener('click', close);
     document.addEventListener('keydown', onKey);
@@ -186,8 +195,8 @@
   }
   function maybeAskStar(jobs) { if (jobs.some((j) => j.status === 'done' && j.links?.mp4)) askStar(); }
   window.addEventListener('lumreels:video-done', askStar);
-  // bản Edit đã xuất từ phiên trước (tab Edit chưa mở thì studio chưa nạp danh sách)
-  fetch('/api/edits').then((r) => (r.ok ? r.json() : [])).then((l) => { if (Array.isArray(l) && l.some((v) => v.status === 'done' && v.links?.out)) askStar(); }).catch(() => { /* bỏ qua */ });
+  // bản Edit đã ekspor từ sesi trước (tab Edit chưa buka thì studio chưa nạp danh sách)
+  fetch('/api/edits').then((r) => (r.ok ? r.json() : [])).then((l) => { if (Array.isArray(l) && l.some((v) => v.status === 'done' && v.links?.out)) askStar(); }).catch(() => { /* lewati */ });
 
   // ---------- mẫu ----------
   async function loadTemplates() {
@@ -201,7 +210,7 @@
     renderGrid();
   }
 
-  // Mã hiện trên thẻ: mẫu gốc "045"; mẫu gói chỉ hiện slug (mã đầy đủ nằm trong aria-label / title).
+  // Mã tampilkan trên thẻ: mẫu gốc "045"; mẫu gói chỉ tampilkan slug (mã lengkap nằm trong aria-label / title).
   const shortId = (x) => (srcOf(x) === 'builtin' ? x.id : String(x.id).split('/').pop());
   const PLAY_SVG = 'M8 5v14l11-7z';
   function playIcon() {
@@ -218,7 +227,7 @@
         'aria-label': t('tpl.aria', { id: x.id, name: tplName(x), ready: x.hasGuidance, order: multi && k >= 0 ? k + 1 : 0 }) + ' · ' + srcLabel(x) },
     });
     if (multi && k >= 0) card.append(h('span', { class: 'order', text: k + 1, attrs: { 'aria-hidden': 'true' } }));
-    // x.thumb do server ghép từ id/slug đã kiểm (/thumbs/045.webp, /pack-thumbs/<gói>/template-<slug>.webp, /poster/…)
+    // x.thumb do server ghép từ id/slug đã periksa (/thumbs/045.webp, /pack-thumbs/<gói>/template-<slug>.webp, /poster/…)
     card.append(x.thumb ? h('img', { class: 'thumb', attrs: { src: x.thumb, alt: '', loading: 'lazy', decoding: 'async', width: 540, height: 960 } })
       : h('div', { class: 'thumb ph', text: t('tpl.noThumb') }));
     card.append(h('span', { class: 'badge' + (x.hasGuidance ? ' ready' : ''), text: t(x.hasGuidance ? 'tpl.ready' : 'tpl.noGuide') }));
@@ -258,7 +267,7 @@
     if (focusId) [...grid.querySelectorAll('.tpl')].find((el) => el.dataset.id === focusId)?.focus({ preventScroll: true });
   }
 
-  // Báo nhẹ (tự ẩn), vd chọn quá 12 mẫu.
+  // Báo ringan (tự sembunyikan), vd pilih quá 12 mẫu.
   let noteTimer = null;
   function note(msg) {
     const el = $('#pickNote');
@@ -284,7 +293,7 @@
   function setMulti(on) {
     multi = on;
     $('#multiPick').checked = on;
-    if (!on) picks = picks.slice(0, 1); // tắt: quay về chọn 1, giữ mẫu đầu tiên
+    if (!on) picks = picks.slice(0, 1); // matikan: quay về pilih 1, giữ mẫu đầu tiên
     note('');
     picksChanged();
   }
@@ -360,7 +369,7 @@
     hint.textContent = many ? t('rw.hintMany', { n: picks.length }) : t('rw.hint');
   }
 
-  // ---------- thời lượng ----------
+  // ---------- durasi ----------
   function updateDur() {
     const r = parseDur($('#duration').value);
     $('#duration').setAttribute('aria-invalid', r.error ? 'true' : 'false');
@@ -376,11 +385,11 @@
     updateGo();
   }
 
-  // ---------- viết lại kịch bản ----------
+  // ---------- tulis lại naskah ----------
   let rwBusy = false;
-  let rwResult = null; // bản AI vừa viết, chưa dùng
-  let rwUndo = null;   // nội dung trước khi bấm "Dùng bản này"
-  let rwView = null;   // hàm vẽ lại ô kết quả (đổi ngôn ngữ thì gọi lại)
+  let rwResult = null; // bản AI vừa tulis, chưa pakai
+  let rwUndo = null;   // konten sebelum klik "Dùng bản này"
+  let rwView = null;   // hàm vẽ lại ô hasil (đổi bahasa thì panggil lại)
   function rwShow(cls, html) { const b = $('#rwBox'); b.className = 'rw ' + cls; b.innerHTML = html; b.hidden = !html; }
   function rwSet(fn) { rwView = fn; if (fn) fn(); else rwShow('', ''); }
   async function rewrite() {
@@ -449,7 +458,7 @@
       const j = await r.json();
       if (!r.ok) throw new Error(j.error || t('form.jobErr'));
       const created = batch ? j.jobs : [j];
-      if (created.length > JOB_PAGE) showAll = true; // cả lô đều hiện trong danh sách
+      if (created.length > JOB_PAGE) showAll = true; // cả lô đều tampilkan trong danh sách
       await loadJobs();
       document.getElementById('job-' + created[0].id)?.scrollIntoView({ behavior: 'smooth', block: 'center' });
     } catch (e) {
@@ -463,7 +472,7 @@
   async function loadJobs() {
     let jobs = [];
     try { jobs = await (await fetch('/api/jobs')).json(); } catch { return; }
-    // log chi tiết cho job đang chạy
+    // log detail cho job sedang berjalan
     allJobsCount = jobs.length;
     const detailed = await Promise.all(jobs.slice(0, showAll ? 60 : JOB_PAGE).map(async (j) =>
       (RUNNING.includes(j.status) || j.status === 'error' || j.status === 'waiting_agent')
@@ -475,9 +484,9 @@
     else if (jobs.some((j) => j.status === 'scheduled')) pollTimer = setTimeout(loadJobs, 10000);
   }
 
-  // Job lưu tên mẫu lúc tạo (tiếng Việt); giao diện EN thì lấy tên Anh của mẫu gốc nếu có.
+  // Job simpan tên mẫu lúc buat (tiếng Việt); antarmuka EN/ID thì lấy tên Anh của mẫu gốc nếu có (belum ada bản id).
   function jobTplName(j) {
-    const x = I.lang === 'en' && (!j.templateSource || j.templateSource === 'builtin') ? templates.find((y) => y.id === j.templateId) : null;
+    const x = (I.lang === 'en' || I.lang === 'id') && (!j.templateSource || j.templateSource === 'builtin') ? templates.find((y) => y.id === j.templateId) : null;
     return (x && x.name_en) || j.templateTitle || '';
   }
   function renderJobs(jobs) {
@@ -486,7 +495,7 @@
       box.innerHTML = `<div class="no-jobs">${t('jobs.empty')}</div>`;
       return;
     }
-    // giữ video đang phát, không vẽ lại job không đổi (chữ ký có ngôn ngữ: đổi VI/EN thì vẽ lại chữ)
+    // giữ video đang phát, không vẽ lại job không đổi (teks ký có bahasa: đổi VI/EN thì vẽ lại teks)
     const prev = new Map([...box.querySelectorAll('.job')].map((el) => [el.id, el.dataset.sig]));
     const rows = jobs.map((j) => {
       const sig = `${j.status}|${j.updatedAt}|${I.lang}|${templates.length}`;
@@ -499,7 +508,7 @@
       if (!h) frag.push(document.getElementById('job-' + j.id));
       else {
         const d = document.createElement('div'); d.innerHTML = h.html.trim(); const el = d.firstChild; el.dataset.sig = h.sig;
-        // tên mẫu có thể là chữ của gói (L9): chỉ textContent
+        // tên mẫu dapat là teks của gói (L9): chỉ textContent
         const tt = el.querySelector('.tt'); if (tt) tt.textContent = t('job.tpl', { id: j.templateId, name: jobTplName(j) }) + (j.templateSource && j.templateSource !== 'builtin' ? ' · ' + t('src.' + (j.templateSource === 'local' ? 'local' : 'pack')) : '');
         frag.push(el);
       }
@@ -539,6 +548,7 @@
         ${running && last ? `<div class="jid">${esc(last)}</div>` : ''}
         ${j.status === 'error' ? `<div class="errmsg">${esc(j.error || t('job.errUnknown'))}${esc(t('job.errTail'))}</div>` : ''}
         ${j.status === 'waiting_agent' ? `<div class="cmd">${esc(t('job.agent', { prompt: j.paths?.prompt, scene: j.paths?.scene, id: j.id }))}</div>` : ''}
+        ${running ? `<div class="job-delete-hint" id="job-delete-hint-${j.id}">${esc(t('job.deleteActive'))}</div>` : ''}
         <div class="links">
           ${j.links?.mp4 ? `<a href="${j.links.mp4}" download>${esc(t('job.mp4'))}</a>` : ''}
           ${j.links?.preview ? `<a href="${j.links.preview}" target="_blank" rel="noopener">${esc(t('job.preview'))}</a>` : ''}
@@ -547,6 +557,7 @@
           ${j.status === 'done' && j.links?.mp4 ? `<button type="button" class="to-studio" data-studio="${j.id}">${esc(t('job.studio'))}</button>` : ''}
           ${['waiting_agent', 'error', 'done'].includes(j.status) ? `<button data-render="${j.id}">${esc(t(j.status === 'done' ? 'job.rerender' : 'job.render'))}</button>` : ''}
           <button type="button" class="log-btn${j.status === 'error' ? ' bad' : ''}" data-log-kind="job" data-log-id="${j.id}">${esc(t(j.status === 'error' ? 'log.btnErr' : 'log.btn'))}</button>
+          <button type="button" data-delete="${j.id}" ${running ? `disabled aria-describedby="job-delete-hint-${j.id}"` : ''}>${esc(t('job.delete'))}</button>
         </div>
         ${running && j.log?.length ? `<details class="log"><summary>${esc(t('job.log', { n: j.log.length }))}</summary><pre>${esc(j.log.join('\n'))}</pre></details>` : ''}
       </div>
@@ -556,6 +567,20 @@
   async function rerender(id) {
     await fetch(`/api/jobs/${id}/render`, { method: 'POST' });
     loadJobs();
+  }
+
+  async function deleteGeneratedJob(id, button) {
+    if (!confirm(t('job.deleteConfirm'))) return;
+    button.disabled = true;
+    try {
+      const res = await fetch(`/api/jobs/${encodeURIComponent(id)}`, { method: 'DELETE' });
+      const data = await res.json();
+      if (!res.ok) throw new Error(I.srv(data.error || t('job.deleteFailed')));
+      await loadJobs();
+    } catch (e) {
+      button.disabled = false;
+      note(`${t('job.deleteFailed')} ${e.message}`);
+    }
   }
 
   // ---------- sự kiện ----------
@@ -583,7 +608,7 @@
     renderGrid();
   }
   document.querySelectorAll('.filters .chip').forEach((c) => c.addEventListener('click', () => setChip(c)));
-  // packs-panel.js: cài/gỡ gói xong → tải lại lưới; "Xem trong lưới" → bật chip nguồn
+  // packs-panel.js: pasang/hapus gói xong → tải lại lưới; "Xem trong lưới" → aktifkan chip nguồn
   window.addEventListener('lumreels:packs', (e) => {
     const show = e.detail?.show;
     if (show) { const c = document.querySelector(`.filters .chip[data-src="${show === 'local' ? 'local' : 'pack'}"]`); if (c) setChip(c); }
@@ -598,7 +623,12 @@
   $('#go').addEventListener('click', submit);
   $('#vClose').addEventListener('click', closeViewer);
   $('#viewer').addEventListener('cancel', (e) => { e.preventDefault(); closeViewer(); });
-  $('#jobs').addEventListener('click', (e) => { const b = e.target.closest('[data-render]'); if (b) { b.disabled = true; rerender(b.dataset.render); } });
+  $('#jobs').addEventListener('click', (e) => {
+    const del = e.target.closest('[data-delete]');
+    if (del) { if (!del.disabled) deleteGeneratedJob(del.dataset.delete, del); return; }
+    const b = e.target.closest('[data-render]');
+    if (b) { b.disabled = true; rerender(b.dataset.render); }
+  });
 
   function updateWhen() {
     const v = $('#runAt').value;
@@ -621,7 +651,7 @@
     }[m] + (cfg.outputDir ? t('mode.hintExport') : '');
   };
   $('#mode').addEventListener('change', modeHint);
-  // Model: tự chọn = Opus cho mẫu 3D/shader, Sonnet cho mẫu 2D (rẻ hơn, đủ tốt cho DOM/SVG/Canvas)
+  // Model: tự pilih = Opus cho mẫu 3D/shader, Sonnet cho mẫu 2D (murah hơn, đủ tốt cho DOM/SVG/Canvas)
   const MODEL_NAME = { opus: 'Opus', sonnet: 'Sonnet', haiku: 'Haiku' };
   const heavy = (x) => (x?.technique || []).some((y) => /three|webgl|shader/i.test(y));
   function modelHint() {
@@ -635,7 +665,7 @@
     const warn = m === 'haiku' && rec === 'opus' ? t('model.haikuWarn') : m !== 'auto' && rec && m !== rec ? t('model.override', { m: MODEL_NAME[m] }) : '';
     $('#modelHint').textContent = recTxt + warn + t('model.agentNote');
   }
-  // Nhiều mẫu: "3 mẫu 2D → Sonnet, 1 mẫu 3D/shader → Opus" (mỗi job tự chọn theo mẫu của nó).
+  // Nhiều mẫu: "3 mẫu 2D → Sonnet, 1 mẫu 3D/shader → Opus" (mỗi job tự pilih theo mẫu của nó).
   function modelHintMany() {
     const m = $('#model').value;
     const nHeavy = picks.filter(heavy).length, nLight = picks.length - nHeavy;
@@ -656,17 +686,17 @@
       if (first) $('#mode').value = c.defaultMode;
       $('#mode').querySelector('[value=claude]').disabled = !c.claudeAvailable;
       $('#mode').querySelector('[value=api]').disabled = !c.apiAvailable;
-      // nhà cung cấp khác Anthropic (Kiểm tra máy → Nhà cung cấp AI): đổi nhãn ô "Claude API"
+      // penyedia khác Anthropic (Pemeriksaan mesin → Nhà cung cấp AI): đổi nhãn ô "Claude API"
       $('#mode').querySelector('[value=api]').textContent = c.apiProvider && c.apiProvider !== 'anthropic' ? 'API · ' + (c.apiProviderLabel || c.apiProvider) : 'Claude API';
       if ($('#mode').selectedOptions[0]?.disabled) $('#mode').value = 'auto';
       modeHint();
     }).catch(() => {});
   }
   loadConfig(true);
-  // doctor-panel.js: khoá vừa lưu/xoá → bật/tắt lại ô "Claude API"; vừa tạo job "Video đầu tiên" → nạp lại danh sách
+  // doctor-panel.js: khoá vừa simpan/hapus → aktifkan/matikan lại ô "Claude API"; vừa buat job "Video đầu tiên" → nạp lại danh sách
   window.addEventListener('lumreels:config', () => loadConfig(false));
   window.addEventListener('lumreels:jobs-reload', () => loadJobs());
-  // "Sửa nội dung trước" của thẻ Video đầu tiên: điền sẵn form (mẫu, nội dung, thời lượng, khung)
+  // "Sửa konten trước" của thẻ Video đầu tiên: điền sẵn form (mẫu, konten, durasi, khung)
   window.addEventListener('lumreels:prefill', (e) => {
     const d = e.detail || {};
     if (multi) setMulti(false);
@@ -678,11 +708,11 @@
     $('#content').scrollIntoView({ behavior: 'smooth', block: 'center' });
   });
 
-  // Đổi VI/EN: vẽ lại mọi chữ do JS sinh (chữ tĩnh trong HTML đã được i18n.js đổi).
+  // Đổi VI/EN: vẽ lại mọi teks do JS sinh (teks tĩnh trong HTML đã được i18n.js đổi).
   window.addEventListener('lumreels:lang', () => {
     renderGrid();
     renderPicked();
-    updateDur(); // gọi luôn updateGo
+    updateDur(); // panggil luôn updateGo
     updateWhen();
     modeHint();
     modelHint();
@@ -691,11 +721,11 @@
     paintGlang();
     if (rwView) rwView();
     if (viewing) { $('#vTitle').textContent = `${viewing.id} · ${tplName(viewing)}`; $('#vDesc').textContent = viewerDesc(viewing); }
-    note(''); // báo nhẹ tự ẩn: bỏ luôn cho khỏi lẫn ngôn ngữ
+    note(''); // báo ringan tự sembunyikan: bỏ luôn cho ktanya lẫn bahasa
     loadJobs();
   });
 
-  // learn-panel.js vừa lưu 1 mẫu "Của tôi" → nạp lại danh sách, lọc Của tôi, chọn luôn mẫu đó
+  // learn-panel.js vừa simpan 1 mẫu "Của tôi" → nạp lại danh sách, filter Của tôi, pilih luôn mẫu đó
   window.addEventListener('lumreels:templates', async (e) => {
     await loadTemplates();
     const ref = e.detail?.pick;

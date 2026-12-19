@@ -1,24 +1,24 @@
-// B-roll: hộp "Kho cảnh của tôi" (thêm/kéo thả, nhãn, tìm, xoá vào thùng rác, xem trước), hộp chọn cảnh (của tôi + miễn phí),
-// hộp "Tìm b-roll" (chỗ nên chèn theo lời nói + 3–4 cảnh mỗi chỗ), lấy cảnh từ YouTube (tìm trong app / dán link, trình phát
-// youtube-nocookie qua postMessage) và hướng dẫn lấy khoá Pexels/Pixabay miễn phí.
-// API: edit/broll-http.mjs. Chữ từ server (tên file, nhãn, tác giả, lời nói) chỉ vào DOM qua textContent / value.
+// B-roll: hộp "Pustaka klip saya" (tambah/kéo thả, nhãn, cari, hapus vào thùng rác, pratinjau), hộp pilih cảnh (của tôi + miễn phí),
+// hộp "Tìm b-roll" (chỗ nên chèn theo lời nói + 3–4 cảnh mỗi chỗ), lấy cảnh từ YouTube (cari trong app / dán link, trình phát
+// youtube-nocookie qua postMessage) và panduan lấy khoá Pexels/Pixabay miễn phí.
+// API: edit/broll-http.mjs. Chữ từ server (tên file, nhãn, penulis, lời nói) chỉ vào DOM qua textContent / value.
 import { el, tx, icon, t, I, getJSON, postJSON, safeUrl, fmtDur, fmtT } from './util.js';
 
 const PEXELS_URL = 'https://www.pexels.com/api/';
 const PIXABAY_URL = 'https://pixabay.com/api/docs/';
-/** Link ra ngoài chỉ nhận https của Pexels/Pixabay (server đã lọc, lọc thêm ở đây). */
+/** Link ra ngoài chỉ nhận https của Pexels/Pixabay (server đã filter, filter tambah ở đây). */
 const extUrl = (u) => (typeof u === 'string' && /^https:\/\/([a-z0-9-]+\.)*(pexels|pixabay)\.com\//i.test(u) ? u : null);
 const fold = (s) => String(s || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/đ/g, 'd');
-/** Lỗi server → chữ: có errKey thì dịch theo br.err.<khoá> (vi/en), không thì dịch chuỗi server. */
+/** Galat server → teks: có errKey thì dịch theo br.err.<khoá> (vi/en), không thì dịch chuỗi server. */
 const errText = (e) => { const k = e?.errKey ? `br.err.${e.errKey}` : null; return k && t(k) !== k ? t(k) : I.srv(e?.message || String(e)); };
-const srvErr = (j, status) => Object.assign(new Error(j?.error || (status ? 'HTTP ' + status : j?.state || 'lỗi')), { errKey: j?.errKey || null, status });
-/** Đề xuất AI theo bản edit (trong phiên): editId → {jobId, res, nClips, states: Map n → 'done' | 'skipped'}. */
+const srvErr = (j, status) => Object.assign(new Error(j?.error || (status ? 'HTTP ' + status : j?.state || 'galat')), { errKey: j?.errKey || null, status });
+/** Đề ekspor AI theo bản edit (trong sesi): editId → {jobId, res, nClips, states: Map n → 'done' | 'skipped'}. */
 const AI_SAVED = new Map();
-/** Cảnh trong kho được cho AI xem (cùng luật server libAiOk): clip YouTube / đoạn cắt từ YouTube phải là CC. */
+/** Cảnh trong kho được cho AI lihat (cùng luật server libAiOk): clip YouTube / đoạn cắt từ YouTube phải là CC. */
 const libAiOk = (it) => { const s = it?.source; const yt = s?.type === 'youtube' || (s?.type === 'cut' && s.origType === 'youtube'); return !yt || /creative commons/i.test(String(s.license || '')); };
-/** Link nguồn YouTube (server dựng lại từ id): chỉ nhận đúng dạng watch?v=<id>[&t=Ns]. */
+/** Link nguồn YouTube (server dựng lại từ id): chỉ nhận benar dạng watch?v=<id>[&t=Ns]. */
 const ytUrl = (u) => (typeof u === 'string' && /^https:\/\/www\.youtube\.com\/watch\?v=[A-Za-z0-9_-]{11}(&t=\d+s)?$/.test(u) ? u : null);
-/** "1:05" / "1:02:03" / "75" → giây; sai → NaN (cùng luật với edit/broll-yt.mjs parseClock). */
+/** "1:05" / "1:02:03" / "75" → detik; salah → NaN (cùng luật với edit/broll-yt.mjs parseClock). */
 export function parseClock(s) {
   const x = String(s ?? '').trim();
   const m = /^(?:(\d{1,2}):)?(\d{1,3}):(\d{1,2}(?:\.\d{1,3})?)$/.exec(x) || /^(\d{1,5}(?:\.\d{1,3})?)$/.exec(x);
@@ -30,14 +30,14 @@ export function parseClock(s) {
 const clock = (x) => { const s = Math.max(0, Math.round(x)); const h = Math.floor(s / 3600); const mm = Math.floor((s % 3600) / 60); const ss = String(s % 60).padStart(2, '0'); return h ? `${h}:${String(mm).padStart(2, '0')}:${ss}` : `${mm}:${ss}`; };
 const YT_MAX = 60;
 
-// ---- hộp thoại dùng chung (1 <dialog>, đổi nội dung) ----
+// ---- hộp thoại pakai chung (1 <dialog>, đổi konten) ----
 let D = null; let backTo = null; let onClose = null;
 function dialog(titleKey, { wide = false, vars } = {}) {
   if (!D) {
     D = el('dialog', 'br-dlg', null, { 'aria-labelledby': 'brDlgT' });
     D.addEventListener('close', () => {
       for (const v of D.querySelectorAll('video')) { v.pause(); v.removeAttribute('src'); v.load(); }
-      for (const f of D.querySelectorAll('iframe.br-ytplayer')) f.remove(); // trình phát YouTube: dừng tiếng khi đóng hộp
+      for (const f of D.querySelectorAll('iframe.br-ytplayer')) f.remove(); // trình phát YouTube: hentikan tiếng khi tutup hộp
       const cb = onClose; onClose = null; cb?.();
       if (backTo?.isConnected) backTo.focus(); backTo = null;
     });
@@ -82,18 +82,18 @@ function mediaThumb(it, { label } = {}) {
   return box;
 }
 
-/** Thẻ cảnh trong kho: tên, độ dài, nhãn sửa được, Xem / Xoá / (Dùng). */
+/** Thẻ cảnh trong kho: tên, panjang, nhãn ubah được, Xem / Xoá / (Dùng). */
 function libCard(it, { pick, refresh, ai = null }) {
   const c = el('article', 'br-card', null, { 'data-name': it.name });
   const yt = it.source?.type === 'youtube' ? it.source : null;
   const th = mediaThumb(it, { label: yt ? t('br.ytSrc') : null });
   c.append(th);
-  // ô tích nằm góc dưới-trái ảnh (góc trên-trái đã có nhãn nguồn, góc dưới-phải có thời lượng)
+  // ô tích nằm góc dưới-trái ảnh (góc trên-trái sudah ada nhãn nguồn, góc dưới-phải có durasi)
   if (ai && it.kind === 'video' && libAiOk(it)) th.append(ai.check({ kind: 'mine', name: it.name, title: it.orig || it.name, thumb: it.thumb, duration: it.duration }));
   const meta = el('div', 'br-meta');
   meta.append(el('b', 'nm', it.orig || it.name, { title: it.name }));
   if (yt) {
-    // nguồn: kênh · mốc giờ + link về đúng chỗ trên YouTube
+    // nguồn: kênh · mốc giờ + link về benar chỗ trên YouTube
     const src = el('p', 'br-ytsrc');
     src.append(el('span', null, t('br.ytSrcLine', { ch: yt.channel || 'YouTube', a: clock(yt.from || 0), b: clock(yt.to || 0) })));
     const href = ytUrl(yt.url);
@@ -101,7 +101,7 @@ function libCard(it, { pick, refresh, ai = null }) {
     meta.append(src);
   }
   const tags = el('div', 'br-tags', null, { 'aria-label': t('br.tagsAria', { name: it.orig || it.name }) });
-  // undo: nhãn vừa bỏ (hiện nút Hoàn tác vài giây); focus: sau khi vẽ lại, đưa con trỏ về nút × kế bên hoặc ô nhập
+  // undo: nhãn vừa bỏ (tampilkan nút Hoàn tác vài detik); focus: setelah vẽ lại, đưa con trỏ về nút × kế bên hoặc ô impor
   let undo = null; let undoTimer = 0;
   const save = async (list, focus) => {
     try { const r = await fetch(`/api/broll/lib/${encodeURIComponent(it.name)}`, { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ tags: list }) }); const j = await r.json(); if (!r.ok) throw new Error(j.error); it.tags = j.tags; paintTags(focus); return true; }
@@ -166,7 +166,7 @@ function libCard(it, { pick, refresh, ai = null }) {
 let statusEl = null;
 function status(msg, kind) { if (!statusEl) return; statusEl.textContent = msg || ''; statusEl.dataset.kind = kind || ''; }
 
-/** Tải lên lần lượt từng file (mỗi file 1 yêu cầu). */
+/** Tải lên lần lượt từng file (mỗi file 1 permintaan). */
 async function uploadFiles(files, { onEach } = {}) {
   const list = [...files]; let ok = 0; const errs = [];
   for (let k = 0; k < list.length; k++) {
@@ -184,7 +184,7 @@ async function uploadFiles(files, { onEach } = {}) {
   return ok;
 }
 
-/** Phần kho (dùng trong hộp Kho và tab "Cảnh của tôi" của hộp chọn cảnh). */
+/** Phần kho (pakai trong hộp Kho và tab "Cảnh của tôi" của hộp pilih cảnh). */
 function libPanel(box, { pick = null, query = '', onChange = null, ai = null } = {}) {
   const bar = el('div', 'br-bar');
   const sid = 'brSearch' + Math.random().toString(36).slice(2, 7);
@@ -194,7 +194,7 @@ function libPanel(box, { pick = null, query = '', onChange = null, ai = null } =
   const file = el('input', null, null, { type: 'file', multiple: true, accept: 'video/*,image/jpeg,image/png,image/webp,.mov,.mkv', hidden: true, 'aria-hidden': 'true', tabindex: '-1' });
   const add = el('button', 'btn pri sm', null, { type: 'button' }); add.append(icon('upload'), el('span', null, t('br.addFiles')));
   add.addEventListener('click', () => file.click());
-  // Từ YouTube: tìm ngay trong app (yt-dlp, không khoá API) hoặc dán link
+  // Từ YouTube: cari ngay trong app (yt-dlp, không khoá API) hoặc dán link
   const ytId = 'brYt' + Math.random().toString(36).slice(2, 7);
   const ytb = el('button', 'btn ghost sm', null, { type: 'button', 'aria-expanded': 'false', 'aria-controls': ytId }); ytb.append(icon('link'), el('span', null, t('br.ytBtn')));
   bar.append(sl, s, add, ytb, file);
@@ -236,8 +236,8 @@ function libPanel(box, { pick = null, query = '', onChange = null, ai = null } =
   return { refresh, focus: () => s.focus() };
 }
 
-// ---- lấy cảnh từ link YouTube (tải đúng đoạn chọn, ≤ 60 s mỗi đoạn) ----
-/** Lỗi 1 đoạn (khoá i18n + biến) hoặc null. */
+// ---- lấy cảnh từ link YouTube (tải benar đoạn pilih, ≤ 60 s mỗi đoạn) ----
+/** Galat 1 đoạn (khoá i18n + biến) hoặc null. */
 export function segError(from, to, duration = null) {
   const a = parseClock(from); const b = parseClock(to);
   if (!Number.isFinite(a) || !Number.isFinite(b)) return ['br.ytBadTime', {}];
@@ -247,7 +247,7 @@ export function segError(from, to, duration = null) {
   return null;
 }
 /**
- * Tải lần lượt các đoạn của 1 video vào kho: POST /api/broll/yt/fetch rồi theo dõi việc (thanh tiến độ + Huỷ).
+ * Tải lần lượt các đoạn của 1 video vào kho: POST /api/broll/yt/fetch rồi pantau việc (thanh tiến độ + Huỷ).
  * Dùng chung cho "Dán link" và "Tìm trên YouTube" — chỉ 1 đường tải.
  */
 function ytFetcher({ status, onAdded, paintDl, alive, onBusy = () => {} }) {
@@ -259,7 +259,7 @@ function ytFetcher({ status, onAdded, paintDl, alive, onBusy = () => {} }) {
   let job = null; let stop = false; let busy = false;
   cancel.addEventListener('click', async () => {
     stop = true; cancel.disabled = true;
-    if (job) { try { await postJSON(`/api/broll/yt/jobs/${job}/cancel`, {}); } catch { /* đã xong */ } }
+    if (job) { try { await postJSON(`/api/broll/yt/jobs/${job}/cancel`, {}); } catch { /* telah selesalah */ } }
   });
   const run = async (url, list) => {
     stop = false; busy = true; onBusy(true); prog.hidden = false; cancel.disabled = false;
@@ -291,9 +291,9 @@ function ytFetcher({ status, onAdded, paintDl, alive, onBusy = () => {} }) {
 
 // ---- trình phát youtube-nocookie trong hộp (IFrame API qua postMessage, không nạp script ngoài) ----
 const YT_EMBED = 'https://www.youtube-nocookie.com';
-/** URL nhúng (id đã qua regex): enablejsapi để đọc giờ đang phát; origin = trang này. */
+/** URL nhúng (id đã qua regex): enablejsapi để baca giờ đang phát; origin = trang này. */
 export const ytEmbedSrc = (id) => (/^[A-Za-z0-9_-]{11}$/.test(id) ? `${YT_EMBED}/embed/${id}?enablejsapi=1&playsinline=1&rel=0&origin=${encodeURIComponent(location.origin)}` : null);
-/** Trình phát: {el, time() (giây, null nếu chưa biết), seek(s), destroy()}. */
+/** Trình phát: {el, time() (detik, null nếu chưa biết), seek(s), destroy()}. */
 function ytPlayer(id, title) {
   const src = ytEmbedSrc(id);
   const f = el('iframe', 'br-ytplayer', null, {
@@ -328,7 +328,7 @@ function ytPlayer(id, title) {
 function ytPanel(id, onAdded, { ai = null } = {}) {
   const box = el('section', 'br-yt', null, { id, hidden: true, 'aria-labelledby': id + 'H' });
   box.append(el('h3', null, t('br.ytTitle'), { id: id + 'H' }), el('p', 'br-lead', t('br.ytLead')), el('p', 'br-rights', t('lg.rights')));
-  // yt-dlp: chưa cài → nút cài 1 chạm (cùng API tab Cắt clip dài); tìm lỗi → nút cập nhật
+  // yt-dlp: chưa pasang → nút pasang 1 chạm (cùng API tab Cắt clip panjang); cari galat → nút pembaruan
   const dl = el('p', 'br-ytdl'); const dlt = el('span'); const dlb = el('button', 'btn ghost sm', null, { type: 'button', hidden: true });
   dl.append(dlt, dlb);
   let dlTimer = 0;
@@ -340,10 +340,10 @@ function ytPanel(id, onAdded, { ai = null } = {}) {
     if (inst.code != null && inst.ok && dl.dataset.upd) { delete dl.dataset.upd; dlt.textContent = t('br.ytsUpdated'); dlb.hidden = true; return; }
     if (!st.installed) { dlt.textContent = inst.code != null && !inst.ok ? t('lg.yt.fail', { e: (inst.log || []).slice(-1)[0] || '' }) : t('lg.yt.none'); dlb.hidden = false; dlb.textContent = t('lg.yt.install'); return; }
     if (!st.ok || st.old) { dlt.textContent = t('lg.yt.old', { v: st.version || '?' }); dlb.hidden = false; dlb.textContent = t('lg.yt.update'); return; }
-    if (dl.dataset.upd) return; // đang gợi ý cập nhật sau lỗi tìm: giữ nút
+    if (dl.dataset.upd) return; // đang gợi ý pembaruan sau galat cari: giữ nút
     dlt.textContent = ''; dlb.hidden = true; dl.hidden = true;
   };
-  /** Tìm lỗi: gợi ý cập nhật yt-dlp (YouTube đổi trang thường làm bản cũ hỏng). */
+  /** Tìm galat: gợi ý pembaruan yt-dlp (YouTube đổi trang thường làm versi lama hỏng). */
   const offerUpdate = () => { dl.dataset.upd = '1'; dl.hidden = false; dlt.textContent = t('br.ytsUpdateHint'); dlb.hidden = false; dlb.textContent = t('lg.yt.update'); };
   dlb.addEventListener('click', async () => {
     dlb.disabled = true;
@@ -352,7 +352,7 @@ function ytPanel(id, onAdded, { ai = null } = {}) {
     dlb.disabled = false; dl.hidden = false; paintDl();
   });
 
-  // 2 cách: tìm ngay trong app (mặc định) | dán link
+  // 2 cách: cari ngay trong app (default) | dán link
   const tabs = el('div', 'st-seg br-tabs br-yttabs', null, { role: 'tablist', 'aria-label': t('br.ytTitle') });
   const paneS = el('div', 'br-ytpane', null, { role: 'tabpanel', id: id + 'PS', 'aria-labelledby': id + 'TS' });
   const paneL = el('div', 'br-ytpane', null, { role: 'tabpanel', id: id + 'PL', 'aria-labelledby': id + 'TL', hidden: true });
@@ -401,7 +401,7 @@ function ytPanel(id, onAdded, { ai = null } = {}) {
     b.append(th, m);
     b.addEventListener('click', () => pick(r, b));
     wrap.append(b);
-    // AI chọn đoạn: chỉ video Creative Commons (server kiểm lại)
+    // AI pilih đoạn: chỉ video Creative Commons (server periksa lại)
     if (ai && r.license) wrap.append(ai.check({ kind: 'yt', id: r.id, title: r.title, thumb: r.thumb, duration: r.duration }));
     return wrap;
   };
@@ -415,7 +415,7 @@ function ytPanel(id, onAdded, { ai = null } = {}) {
     meta.append(el('b', 'nm', r.title, { id: id + 'PT' }), el('span', 'br-credit', t('br.ytChannel', { ch: r.channel || '?' })));
     meta.append(el('span', 'br-credit', r.license ? t('br.ytsLicCC') : t('br.ytNoLicense')));
     const open = ytUrl(r.url); if (open) meta.append(el('a', 'br-ytopen', t('br.ytOpen'), { href: open, target: '_blank', rel: 'noopener noreferrer' }));
-    // điểm đầu / cuối: lấy giờ đang phát, vẫn sửa tay được (phút:giây)
+    // điểm đầu / cuối: lấy giờ đang phát, vẫn ubah tay được (menit:detik)
     const marks = el('div', 'br-ytmarks');
     const eid = id + 'E';
     const mk = (key, val) => {
@@ -435,7 +435,7 @@ function ytPanel(id, onAdded, { ai = null } = {}) {
     const go = el('button', 'btn pri', null, { type: 'button' }); go.append(icon('upload'), el('span', null, t('br.ytsFetch')));
     const check = () => {
       const e = segError(A.inp.value, B.inp.value, r.duration);
-      err.textContent = e ? t(e[0] === 'br.ytOrder' ? 'br.ytsOrder' : e[0], e[1]) : ''; // ở đây gọi là điểm đầu/cuối
+      err.textContent = e ? t(e[0] === 'br.ytOrder' ? 'br.ytsOrder' : e[0], e[1]) : ''; // ở đây panggil là điểm đầu/cuối
       for (const x of [A.inp, B.inp]) x.setAttribute('aria-invalid', String(!!e));
       const a = parseClock(A.inp.value); const b = parseClock(B.inp.value);
       len.textContent = Number.isFinite(a) && Number.isFinite(b) && b > a ? t('br.ytLen', { s: Math.round(b - a) }) : '';
@@ -450,7 +450,7 @@ function ytPanel(id, onAdded, { ai = null } = {}) {
       if (which === 'A') {
         A.inp.value = clock(x);
         const b = parseClock(B.inp.value);
-        if (!Number.isFinite(b) || b <= x) B.inp.value = clock(Math.min(x + 10, r.duration || x + 10)); // điểm cuối cũ đứng trước: dời theo
+        if (!Number.isFinite(b) || b <= x) B.inp.value = clock(Math.min(x + 10, r.duration || x + 10)); // điểm cuối lama đứng trước: dời theo
       } else B.inp.value = clock(Math.ceil(s));
       status(''); check();
     };
@@ -581,7 +581,7 @@ function ytPanel(id, onAdded, { ai = null } = {}) {
   return { el: box, open: () => { dl.hidden = false; paintDl(); (paneS.hidden ? url : q).focus(); }, close };
 }
 
-/** Hộp "Kho cảnh của tôi". onChange(lib) sau mỗi lần thêm/xoá (vd cập nhật số đếm ở form tạo mới). */
+/** Hộp "Pustaka klip saya". onChange(lib) sau mỗi lần tambah/hapus (vd pembaruan số đếm ở form buat baru). */
 export function openLibrary({ onChange = null } = {}) {
   const { body } = dialog('br.libTitle', { wide: true });
   body.classList.add('br-libbox');
@@ -591,7 +591,7 @@ export function openLibrary({ onChange = null } = {}) {
 }
 
 // ---- khoá cảnh miễn phí ----
-/** Hướng dẫn từng bước + ô dán khoá. onSaved(keysInfo) sau khi lưu/xoá. */
+/** Hướng dẫn từng langkah + ô dán khoá. onSaved(keysInfo) setelah simpan/hapus. */
 export function keyGuide(box, { onSaved = null, info = null, autofocus = false } = {}) {
   const wrap = el('div', 'br-keys');
   wrap.append(el('p', 'br-lead', t('br.keyLead')));
@@ -631,7 +631,7 @@ export function keyGuide(box, { onSaved = null, info = null, autofocus = false }
       }
       return row;
     }));
-    // mở hộp khoá: con trỏ vào ô dán khoá đầu tiên còn trống (không thì nút đầu tiên)
+    // buka hộp khoá: con trỏ vào ô dán khoá đầu tiên còn trống (không thì nút đầu tiên)
     if (autofocus) { autofocus = false; (rows.querySelector('input') || rows.querySelector('button'))?.focus(); }
   };
   wrap.append(rows, el('p', 'br-note', t('br.keyPrivacy')), st);
@@ -644,7 +644,7 @@ export function openKeys({ onSaved = null } = {}) {
 }
 
 // ---- cảnh miễn phí ----
-/** Thẻ kết quả miễn phí: ảnh xem trước (từ máy), nguồn + tác giả, link trang gốc, nút Dùng. */
+/** Thẻ hasil miễn phí: ảnh pratinjau (từ máy), nguồn + penulis, link trang gốc, nút Dùng. */
 function stockCard(r, onUse, ai = null) {
   const c = el('article', 'br-card stock');
   c.append(mediaThumb({ thumb: r.thumb, duration: r.duration, kind: 'video' }, { label: r.providerName }));
@@ -661,7 +661,7 @@ function stockCard(r, onUse, ai = null) {
   c.append(meta);
   return c;
 }
-/** Tìm cảnh miễn phí (giả lập trả clip mẫu). Trả [] khi chưa có khoá. */
+/** Tìm cảnh miễn phí (giả lập kembalikan clip mẫu). Trả [] khi belum ada khoá. */
 async function searchFree(q, ratio, { lang = '', signal } = {}) {
   const r = await fetch(`/api/broll/search?q=${encodeURIComponent(q)}&ratio=${encodeURIComponent(ratio || '9:16')}${lang ? `&lang=${lang}` : ''}`, { cache: 'no-store', signal });
   const j = await r.json().catch(() => ({}));
@@ -669,7 +669,7 @@ async function searchFree(q, ratio, { lang = '', signal } = {}) {
   if (!r.ok) throw new Error(j.error || 'HTTP ' + r.status);
   return { results: j.results || [] };
 }
-/** Tải 1 kết quả về bản edit → mục b-roll cho Studio. */
+/** Tải 1 hasil về bản edit → mục b-roll cho Studio. */
 async function fetchFree(editId, r, query) {
   const j = await postJSON(`/api/edits/${encodeURIComponent(editId)}/broll/fetch`, { provider: r.provider, id: r.id, query });
   return { source: j.source, file: j.file, url: j.url, thumb: j.thumb, credit: j.credit, kind: 'video' };
@@ -706,9 +706,9 @@ function freePanel(box, { editId, ratio, query = '', onPick, info, ai = null }) 
 }
 
 /**
- * Hộp chọn cảnh cho 1 chỗ (Studio: + Thêm b-roll ở đây / Đổi cảnh / Dùng cảnh của tôi / AI chọn đoạn).
- * tab: 'mine' | 'yt' | 'free'. onPick({source, file, url, thumb, credit, kind}) → đóng hộp.
- * ai (tuỳ chọn): {lines(), current(), onInsert(spot, item)} → mỗi kết quả YouTube CC / cảnh miễn phí có ô tích + nút "AI chọn đoạn".
+ * Hộp pilih cảnh cho 1 chỗ (Studio: + Thêm b-roll ở đây / Đổi cảnh / Dùng cảnh của tôi / AI pilih đoạn).
+ * tab: 'mine' | 'yt' | 'free'. onPick({source, file, url, thumb, credit, kind}) → tutup hộp.
+ * ai (opsional): {lines(), current(), onInsert(spot, item)} → mỗi hasil YouTube CC / cảnh miễn phí có ô tích + nút "AI pilih đoạn".
  */
 export async function openPicker({ editId, ratio, word = '', query = '', tab = 'mine', titleKey = 'br.pickTitle', onPick, ai = null }) {
   const { d, body } = dialog(titleKey, { wide: true, vars: { word } });
@@ -739,23 +739,23 @@ export async function openPicker({ editId, ratio, word = '', query = '', tab = '
   }
   body.append(seg, pane);
   if (tray) body.append(tray.el);
-  try { info = await loadLib(); } catch { /* vẫn mở */ }
+  try { info = await loadLib(); } catch { /* vẫn buka */ }
   show(tab);
   seg.querySelector('[aria-selected="true"]')?.focus();
 }
-/** Cảnh trong kho có nhãn khớp chữ/truy vấn (gợi ý ở đầu tab "Cảnh của tôi"). */
+/** Cảnh trong kho có nhãn khớp teks/truy vấn (gợi ý ở đầu tab "Cảnh của tôi"). */
 function suggestMine(word, query) {
   const ws = fold(`${word} ${query}`).split(/\s+/).filter((x) => x.length > 1);
   if (!ws.length) return [];
   return (LIB?.items || []).filter((it) => it.tags.some((tg) => fold(tg).split(/\s+/).every((p) => ws.includes(p))));
 }
 
-// ---- AI chọn đoạn: tích ≤ 5 clip → AI xem khung → đề xuất đoạn + chỗ chèn → Nhận / Bỏ ----
+// ---- AI pilih đoạn: tích ≤ 5 clip → AI lihat khung → đề ekspor đoạn + chỗ chèn → Nhận / Bỏ ----
 const AI_MAX = 5;
 const aiKey = (c) => (c.kind === 'yt' ? `yt-${c.id}` : c.kind === 'mine' ? `mine-${c.name}` : `${c.provider}-${c.id}`);
 /** "0:12 ← clip B 3:10–3:16" */
 export const aiPickLine = (p) => `${fmtDur(p.at_s)} ← ${t('br.aiClip', { l: p.clip_label })} ${clock(p.from_s)}–${clock(p.to_s)}`;
-/** Nhận 1 đề xuất: tải đúng đoạn bản nét → mục b-roll cho Studio (YouTube: theo dõi việc tải vào kho). */
+/** Nhận 1 đề ekspor: tải benar đoạn bản nét → mục b-roll cho Studio (YouTube: pantau việc tải vào kho). */
 async function takePick(editId, jobId, p, { alive = () => true, onPct = () => {} } = {}) {
   const r = await fetch(`/api/edits/${encodeURIComponent(editId)}/broll/ai/take`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ job: jobId, n: p.n }) });
   const j = await r.json().catch(() => ({}));
@@ -771,8 +771,8 @@ async function takePick(editId, jobId, p, { alive = () => true, onPct = () => {}
   return mineItem(job.item);
 }
 /**
- * Khay "AI chọn đoạn" trong hộp chọn cảnh: ô tích trên từng kết quả (check(clip) → label), thanh dưới cùng có số đã tích
- * và nút "AI chọn đoạn (N clip)"; bấm → chạy lô trên server, hiện danh sách đề xuất (Nhận / Bỏ / Nhận tất cả).
+ * Khay "AI pilih đoạn" trong hộp pilih cảnh: ô tích trên từng hasil (check(clip) → label), thanh dưới cùng có số đã tích
+ * và nút "AI pilih đoạn (N clip)"; klik → jalankan lô trên server, tampilkan danh sách đề ekspor (Nhận / Bỏ / Nhận semua).
  */
 function aiTray({ editId, lines, current, onInsert, body }) {
   const sel = new Map(); const boxes = new Set();
@@ -804,7 +804,7 @@ function aiTray({ editId, lines, current, onInsert, body }) {
       paint();
     });
     lab.append(inp, el('span', null, t('br.aiCheck')));
-    // thẻ cũ (đã tìm lại / đổi tab) bỏ khỏi danh sách; thẻ mới chưa gắn vào trang nên không tỉa ở paint()
+    // thẻ lama (đã cari lại / đổi tab) bỏ ktanya danh sách; thẻ baru chưa gắn vào trang nên không tỉa ở paint()
     for (const b of boxes) if (!b.isConnected && b.dataset.seen) boxes.delete(b);
     for (const b of boxes) if (b.isConnected) b.dataset.seen = '1';
     boxes.add(inp);
@@ -814,8 +814,8 @@ function aiTray({ editId, lines, current, onInsert, body }) {
   clear.addEventListener('click', () => { sel.clear(); paint(); });
   go.addEventListener('click', () => run());
 
-  // ---- kết quả ----
-  // Đề xuất giữ theo bản edit trong phiên (đóng rồi mở lại hộp vẫn Nhận được); server giữ lô 12 giờ.
+  // ---- hasil ----
+  // Đề ekspor giữ theo bản edit trong sesi (tutup rồi buka ulang hộp vẫn Nhận được); server giữ lô 12 giờ.
   const savedBox = el('div', 'br-aisaved', null, { hidden: true });
   const paintSaved = () => {
     const s = AI_SAVED.get(editId);
@@ -897,7 +897,7 @@ function aiTray({ editId, lines, current, onInsert, body }) {
     head.append(all);
     const rows = [];
     const paintAll = () => { const left = rows.filter((x) => x.state === 'new').length; allT.textContent = t('br.aiTakeAll', { n: left }); all.disabled = !left; };
-    // Nhận lẻ / Nhận tất cả: xếp hàng, tải lần lượt từng đoạn (server chỉ cho 1 lượt tải mỗi bản edit)
+    // Nhận lẻ / Nhận semua: xếp hàng, tải lần lượt từng đoạn (server chỉ cho 1 lượt tải mỗi bản edit)
     let queue = Promise.resolve();
     for (const p of picks) {
       const li = el('li', 'br-aipick');
@@ -949,19 +949,19 @@ function aiTray({ editId, lines, current, onInsert, body }) {
 
 // ---- Tìm b-roll: chỗ nên chèn + cảnh cho từng chỗ ----
 /**
- * Hộp "Tìm b-roll" cho 1 bản edit: server gợi ý chỗ (giây bản ra) theo lời nói; mỗi chỗ 3–4 cảnh (của tôi trước, rồi miễn
- * phí nếu có khoá). onUse(spot, item) chèn vào Studio (trả false nếu không chèn được → giữ nút).
+ * Hộp "Tìm b-roll" cho 1 bản edit: server gợi ý chỗ (detik bản ra) theo lời nói; mỗi chỗ 3–4 cảnh (của tôi trước, rồi miễn
+ * phí nếu có khoá). onUse(spot, item) chèn vào Studio (kembalikan false nếu không chèn được → giữ nút).
  */
 let finderAC = null;
 export async function openFinder({ editId, ratio, onUse, current = null }) {
-  finderAC?.abort(); // mở lại (vd sau khi lưu khoá): dừng vòng tìm cũ
+  finderAC?.abort(); // buka ulang (vd setelah simpan khoá): hentikan vòng cari lama
   const ac = new AbortController(); finderAC = ac;
   const { body } = dialog('br.findTitle', { wide: true });
-  onClose = () => ac.abort(); // đóng hộp: dừng vòng tìm từng chỗ + yêu cầu đang chạy
+  onClose = () => ac.abort(); // tutup hộp: hentikan vòng cari từng chỗ + permintaan sedang berjalan
   const st = el('p', 'br-status', t('br.finding'), { role: 'status', 'aria-live': 'polite' }); statusEl = st;
   body.append(st);
   let r;
-  // gửi kèm b-roll đang có trong Studio (chưa xuất bản) để server né đúng chỗ đã chèn
+  // kirim kèm b-roll đang có trong Studio (chưa publikasikan) để server né benar chỗ đã chèn
   const cur = typeof current === 'function' ? current() : current;
   try {
     const res = await fetch(`/api/edits/${encodeURIComponent(editId)}/broll/suggest`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(Array.isArray(cur) ? { broll: cur } : {}), signal: ac.signal });
@@ -969,7 +969,7 @@ export async function openFinder({ editId, ratio, onUse, current = null }) {
     if (!res.ok) throw new Error(r.error || 'HTTP ' + res.status);
   } catch (e) { if (ac.signal.aborted) return; st.textContent = t('br.findErr', { e: errText(e) }); return; }
   if (ac.signal.aborted) return;
-  try { await loadLib(); } catch { /* bỏ qua */ }
+  try { await loadLib(); } catch { /* lewati */ }
   const free = (r.providers || []).length > 0;
   st.textContent = r.spots.length ? t('br.spots', { n: r.spots.length }) : '';
   body.append(el('p', 'br-lead', t(free ? 'br.findLead' : 'br.findLeadMine')));
@@ -1015,7 +1015,7 @@ export async function openFinder({ editId, ratio, onUse, current = null }) {
       if (free && kids.length < 4 && qi.value.trim() && !ac.signal.aborted && D?.open) {
         const wait = el('p', 'br-none', t('br.searching')); grid.append(wait);
         try {
-          // từ khoá gợi ý giữ ngôn ngữ của nó (vi khi LLM tắt, en khi LLM dịch); người dùng sửa từ khoá thì server tự đoán
+          // kata kunci gợi ý giữ bahasa của nó (vi khi LLM matikan, en khi LLM dịch); pengguna ubah kata kunci thì server tự đoán
           const q = qi.value.trim();
           const res = await searchFree(q, ratio || r.ratio, { lang: q === sp.query ? sp.lang || '' : '', signal: ac.signal });
           wait.remove();
@@ -1031,8 +1031,8 @@ export async function openFinder({ editId, ratio, onUse, current = null }) {
     fills.push(fill);
   }
   body.append(list, el('p', 'br-note', t('br.license')));
-  // lần lượt từng chỗ (giữ lượt gọi API trong giới hạn Pexels/Pixabay; chỗ đầu hiện trước)
-  // hộp đóng (D.open = false ngay khi close(); sự kiện close có thể tới trễ): dừng luôn, huỷ yêu cầu đang chạy
+  // lần lượt từng chỗ (giữ lượt panggil API trong batas Pexels/Pixabay; chỗ đầu tampilkan trước)
+  // hộp tutup (D.open = false ngay khi close(); sự kiện close dapat tới trễ): hentikan luôn, huỷ permintaan sedang berjalan
   const gone = () => ac.signal.aborted || !body.isConnected || !D?.open || D.querySelector('.br-body') !== body;
   for (const f of fills) { if (gone()) { ac.abort(); break; } await f(); }
 }

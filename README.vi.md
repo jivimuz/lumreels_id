@@ -1,220 +1,199 @@
 <p align="center">
-  <a href="https://reels.lumtek.net"><img src="docs/img/readme/banner.jpg" alt="LumReels: gõ nội dung, chọn 1 mẫu phong cách, AI viết cảnh bằng code và xuất video dọc 9:16" width="100%"></a>
+  <a href="https://reels.lumtek.net"><img src="docs/img/readme/banner.jpg" alt="LumReels: ketik konten, pilih template gaya, AI menulis adegan dengan kode dan mengekspor video vertikal 9:16" width="100%"></a>
 </p>
 
-<p align="center"><a href="README.md">English</a> · <b>Tiếng Việt</b></p>
+<p align="center"><a href="README.md">English</a> · <b>Bahasa Indonesia</b></p>
 
 <p align="center">
-  <a href="https://reels.lumtek.net"><img alt="Xem các mẫu" src="https://img.shields.io/badge/xem_m%E1%BA%ABu-reels.lumtek.net-ff4f6d?style=for-the-badge"></a>
+  <a href="https://reels.lumtek.net"><img alt="Lihat template" src="https://img.shields.io/badge/lihat_template-reels.lumtek.net-ff4f6d?style=for-the-badge"></a>
   <a href="LICENSE"><img alt="MIT" src="https://img.shields.io/badge/license-MIT-a46bff?style=for-the-badge"></a>
   <img alt="Node 22+" src="https://img.shields.io/badge/node-22%2B-3c873a?style=for-the-badge&logo=node.js&logoColor=white">
-  <img alt="MCP" src="https://img.shields.io/badge/MCP-s%E1%BA%B5n_s%C3%A0ng-111?style=for-the-badge">
+  <img alt="MCP" src="https://img.shields.io/badge/MCP-siap-111?style=for-the-badge">
   <a href="https://pahadiji.github.io/star-catcher/r/lumtekvn/lumreels/"><img alt="Star Catcher" src="https://pahadiji.github.io/star-catcher/badge/lumtekvn/lumreels/trending.svg"></a>
 </p>
 
 <p align="center">
-  <b>LumReels biến một đoạn chữ thành video dọc theo một trong hơn 160 mẫu phong cách: AI viết bằng code một cảnh chuyển động mới cho nội dung của bạn rồi xuất MP4 có nhạc và giọng đọc.</b>
+  <b>LumReels mengubah sepotong teks menjadi video vertikal sesuai salah satu dari 160+ template gaya: AI menulis adegan animasi baru dengan kode untuk konten Anda lalu mengekspor MP4 dengan musik dan narasi.</b>
 </p>
 
 <p align="center">
-  <img src="docs/img/readme/demo.webp" alt="6 video dựng bằng LumReels: hố đen, mười chất liệu, poster risograph, sa mạc xà cừ, game PS1, vệt sáng phơi sáng" width="100%">
-  <br><sub>Hố đen giả định · Mười chất liệu · Poster risograph · Sa mạc xà cừ · Game 3D PS1 · Vệt sáng phơi sáng</sub>
+  <img src="docs/img/readme/demo.webp" alt="6 video buatan LumReels: lubang hitam, sepuluh material, poster risograph, gurun mutiara, game PS1, jejak cahaya" width="100%">
+  <br><sub>Lubang hitam hipotetis · Sepuluh material · Poster risograph · Gurun mutiara · Game 3D PS1 · Jejak cahaya</sub>
 </p>
 
-**Cài đặt**
+**Instalasi**
 
-- **macOS / Linux:** `curl -fsSL https://raw.githubusercontent.com/lumtekvn/lumreels/main/install/unix/install.sh | bash` rồi gõ `lumreels`
-- **Windows:** tải [`LumReels-Setup.zip`](https://github.com/lumtekvn/lumreels/releases/latest/download/LumReels-Setup.zip), giải nén, bấm đúp `LumReels-Setup.cmd`
+- **macOS / Linux:** `curl -fsSL https://raw.githubusercontent.com/lumtekvn/lumreels/main/install/unix/install.sh | bash` lalu ketik `lumreels`
+- **Windows:** unduh [`LumReels-Setup.zip`](https://github.com/lumtekvn/lumreels/releases/latest/download/LumReels-Setup.zip), ekstrak, klik ganda `LumReels-Setup.cmd`
 
-Sau đó dán key Anthropic, hoặc dùng Claude Code hay model chạy trên máy, rồi làm video đầu tiên. Xem mọi mẫu có tiếng ở **[reels.lumtek.net](https://reels.lumtek.net)** · [Chi tiết cài đặt](#cài-đặt)
+Setelah itu tempel kunci Anthropic, atau gunakan Claude Code maupun model lokal, lalu buat video pertama. Lihat semua template bersuara di **[reels.lumtek.net](https://reels.lumtek.net)** · [Detail instalasi](#instalasi)
 
 ---
 
-## Làm được gì
+## Yang bisa dilakukan
 
-Không cắt ghép footage, không kho template kéo thả: AI đọc bản mô tả phong cách rồi **viết một cảnh HTML/SVG/WebGL mới** cho nội dung của bạn, tự xem ảnh xem thử, rồi render ra MP4 1080×1920 có nhạc, tiếng động và giọng đọc tiếng Việt hoặc tiếng Anh.
+Tanpa memotong footage stok, tanpa template seret-lepas: AI membaca deskripsi gaya lalu **menulis adegan HTML/SVG/WebGL baru** untuk konten Anda, memeriksa frame pratinjau sendiri, lalu merender ke MP4 1080×1920 dengan musik, efek suara, dan narasi.
 
 |  |  |
 |---|---|
-| 🎬 **Hơn 160 mẫu phong cách** | Faceless, quảng cáo, đa phong cách, văn hoá Việt: shader vũ trụ, 3D low-poly, giấy cắt, pixel 8-bit, risograph, terminal… Mỗi mẫu là một file mô tả bằng chữ (màu, font, bố cục, nhịp theo giây), không kèm video gốc. |
-| ✍️ **AI viết cảnh, không ghép template** | Claude viết cảnh mới cho từng nội dung, tự xem ảnh xem thử và sửa. Nút **Viết lại kịch bản** xếp chữ của bạn vào đúng ô của mẫu. |
-| 🔊 **Âm thanh trọn gói** | 6 kiểu nhạc nền, ~30 tiếng động gắn theo chuyển động, giọng đọc tiếng Việt (VieNeu) và tiếng Anh (Kokoro), đều chạy trên máy, dự phòng edge-tts; chuẩn −14 LUFS. Đổi nhạc/giọng không phải dựng lại hình. |
-| 🧩 **Nhiều mẫu một lần** | Bật **Chọn nhiều mẫu**, chọn tối đa 12 mẫu, gõ nội dung một lần: mỗi mẫu ra 1 video (cả `POST /api/jobs/batch`, `--template 009,045`, MCP `templateIds`). |
-| 🤖 **Cho AI agent gọi thẳng** | MCP server, CLI và REST. Claude, Codex hay agent bất kỳ: tạo video, gửi cảnh, xem thử, render, hẹn giờ, chép MP4 ra Google Drive. |
-| ⏱️ **3 giây tới 10 phút** | Gõ `90` hoặc `1:30`. Video dài tự chia cảnh, mỗi khung là hàm thuần theo thời gian nên render ổn định. |
-| 🇻🇳 **Tiếng Việt chuẩn** | 25 họ font có dấu tiếng Việt, tự kiểm font thiếu dấu, chữ tràn khung, chữ quá nhỏ trước khi render. |
-| ✂️ **Edit video bạn tự quay** (thử nghiệm) | Thả clip nói trước máy, chọn kiểu edit: LumReels chép lời (Whisper large-v3 tiếng Việt), Claude cắt chỗ ngập ngừng, nói dở, nói lại, rồi thêm phụ đề theo từng chữ, zoom nhấn, reframe 9:16 theo mặt, nhạc của bạn tự hạ khi nói, tiếng động, chuẩn −14 LUFS. Sửa bằng lời ("bỏ 3 giây đầu", "zoom ít lại") mà không phân tích lại. Cài một lần: `node edit/setup.mjs` (Python 3.10–3.12, ~6 GB gồm model giọng). Tab trên giao diện, `node cli.mjs edit`, REST `/api/edits`, MCP `edit_video`. |
-| 🎞️ **Cắt clip dài thành reels** (beta) | Dán đường dẫn file hoặc link YouTube (yt-dlp, chỉ video bạn có quyền dùng) của podcast, livestream tới 4 giờ: LumReels chép lời theo khối 5 phút (ngắt giữa chừng chạy tiếp được), Claude chọn các đoạn đứng riêng được, chấm điểm 0–100 và nói lý do. Duyệt, chỉnh mép, chọn kiểu từng đoạn rồi dựng thành reel 9:16 sửa tiếp được trong Studio, hoặc để nó tự dựng N đoạn điểm cao nhất. Tab giao diện, `node cli.mjs long`, REST `/api/longs`, MCP `cut_long_video`. |
-| 🎥 **B-roll** (beta) | Trong Edit, LumReels đọc lời bạn nói rồi gợi ý cảnh chèn hợp ý: cảnh miễn phí từ Pexels, Pixabay (khoá miễn phí của bạn), clip tự quay trong **Kho cảnh của tôi** (đặt nhãn, nói đúng nhãn là app chèn), hoặc một đoạn YouTube chọn ngay trong app (tìm theo từ khoá, mặc định chỉ video CC, xem rồi đặt điểm đầu/cuối, tối đa 60 giây). Hoặc tích tối đa 5 clip ở **Cho AI xem** rồi bấm **AI chọn đoạn**: AI xem clip và đề xuất đoạn 2–6 giây nào hợp chỗ nào trong lời bạn nói, kèm lý do; nhận từng đoạn hoặc tất cả. Studio có hàng B-roll riêng trên timeline. CLI `broll-lib`, MCP `add_broll`. |
+| 🎬 **160+ template gaya** | Faceless, iklan, multi-gaya, budaya Vietnam: shader luar angkasa, 3D low-poly, kertas gunting, pixel 8-bit, risograph, terminal… Setiap template berupa file teks deskripsi (warna, font, tata letak, ritme per detik), tanpa video asli. |
+| ✍️ **AI menulis adegan, bukan menempel template** | Claude menulis adegan baru untuk setiap konten, memeriksa pratinjau sendiri, dan memperbaikinya. Tombol **Tulis ulang naskah** menyusun teks Anda ke slot template yang sesuai. |
+| 🔊 **Audio lengkap** | 6 gaya musik latar, ~30 efek suara selaras gerak, narasi bahasa Vietnam (VieNeu) dan Inggris (Kokoro), keduanya berjalan lokal dengan cadangan edge-tts; dinormalisasi ke −14 LUFS. Ganti musik/suara tanpa merender ulang visual. |
+| 🧩 **Banyak template sekaligus** | Aktifkan **Pilih banyak template**, pilih hingga 12 template, ketik konten sekali: setiap template menghasilkan 1 video (`POST /api/jobs/batch`, `--template 009,045`, MCP `templateIds`). |
+| 🤖 **Siap dipanggil AI agent** | Server MCP, CLI, dan REST. Claude, Codex, atau agent mana pun: buat video, kirim adegan, pratinjau, render, jadwalkan, salin MP4 ke Google Drive. |
+| ⏱️ **3 detik hingga 10 menit** | Ketik `90` atau `1:30`. Video panjang otomatis dibagi menjadi adegan, setiap frame adalah fungsi murni terhadap waktu sehingga render stabil. |
+| 🔤 **Tipografi rapi** | 25 keluarga font dengan dukungan diakritik lengkap, pengecekan otomatis font kurang glif, teks meluber, atau teks terlalu kecil sebelum render. |
+| ✂️ **Edit video rekaman sendiri** (beta) | Jatuhkan klip berbicara di depan kamera, pilih gaya edit: LumReels mentranskripsi (Whisper large-v3), Claude memotong jeda, salah ucap, dan pengulangan, lalu menambahkan subtitle per kata, zoom penekanan, reframe 9:16 mengikuti wajah, musik yang mengecil otomatis saat bicara, efek suara, dinormalisasi ke −14 LUFS. Revisi dengan kalimat biasa ("buang 3 detik pertama", "kurangi zoom") tanpa analisis ulang. Instal sekali: `node edit/setup.mjs` (Python 3.10–3.12, ~6 GB termasuk model suara). Tab UI, `node cli.mjs edit`, REST `/api/edits`, MCP `edit_video`. |
+| 🎞️ **Potong klip panjang jadi reels** (beta) | Tempel path file atau tautan YouTube (yt-dlp, hanya video yang boleh Anda gunakan) dari podcast atau livestream hingga 4 jam: LumReels mentranskripsi per blok 5 menit (bisa dilanjutkan jika terputus), Claude memilih segmen yang berdiri sendiri, memberi skor 0–100 beserta alasannya. Tinjau, geser tepi, pilih gaya per segmen lalu bangun menjadi reel 9:16 yang bisa diedit lanjut di Studio. Tab UI, `node cli.mjs long`, REST `/api/longs`, MCP `cut_long_video`. |
+| 🎥 **B-roll** (beta) | Di Edit, LumReels membaca transkrip lalu menyarankan klip selingan yang cocok: klip gratis dari Pexels, Pixabay (kunci API gratis Anda), klip sendiri di **Pustaka klip saya** (beri label agar otomatis tersisip), atau potongan YouTube yang dipilih langsung di aplikasi (default CC, maks 60 detik). Studio memiliki baris B-roll tersendiri di timeline. CLI `broll-lib`, MCP `add_broll`. |
 
-## Thư viện mẫu
+## Galeri template
 
 <p align="center">
-  <a href="https://reels.lumtek.net"><img src="docs/img/readme/mau.jpg" alt="Lưới mẫu phong cách của LumReels" width="100%"></a>
-  <br><sub>Mẫu nào cũng đã dựng thử bằng chính LumReels. Bấm để xem video có tiếng trên <a href="https://reels.lumtek.net">reels.lumtek.net</a>.</sub>
+  <a href="https://reels.lumtek.net"><img src="docs/img/readme/mau.jpg" alt="Grid template gaya LumReels" width="100%"></a>
+  <br><sub>Semua template telah diuji render langsung dengan LumReels. Klik untuk menonton video bersuara di <a href="https://reels.lumtek.net">reels.lumtek.net</a>.</sub>
 </p>
 
-## Cài đặt
+## Instalasi
 
-### macOS / Linux: một lệnh
+### macOS / Linux: satu perintah
 
 ```bash
 curl -fsSL https://raw.githubusercontent.com/lumtekvn/lumreels/main/install/unix/install.sh | bash
-lumreels        # bật app và mở http://127.0.0.1:4400
+lumreels        # jalankan aplikasi dan buka http://127.0.0.1:4400
 ```
 
-1. Bộ cài kiểm **Node 22+**, **ffmpeg**, **Chrome hoặc Chromium** và **git**. Trên macOS, thứ còn thiếu được cài qua Homebrew nếu máy đã có (bộ cài không tự cài Homebrew; không có thì nó in lệnh cài từng thứ). Trên Linux dùng `apt`, `dnf` hoặc `pacman`: in đúng lệnh `sudo` sẽ chạy và chỉ chạy khi bạn trả lời `y`.
-2. Clone LumReels vào `~/.lumreels/app` ở **tag phát hành mới nhất** (`v*`), chạy `npm install`, tạo lệnh `lumreels` trong `~/.local/bin`. Bộ cài không sửa file cấu hình shell: nếu `~/.local/bin` chưa có trong `PATH`, nó in dòng cần thêm.
-3. Lần đầu mở, màn **Kiểm tra máy** hiện ra: dán khoá Anthropic hoặc đăng nhập Claude Code, rồi bấm **Làm video đầu tiên**.
+1. Pemasang memeriksa **Node 22+**, **ffmpeg**, **Chrome atau Chromium**, dan **git**. Di macOS, paket yang kurang dipasang lewat Homebrew jika tersedia. Di Linux menggunakan `apt`, `dnf`, atau `pacman` dengan konfirmasi `y`.
+2. Meng-clone LumReels ke `~/.lumreels/app` pada **tag rilis terbaru** (`v*`), menjalankan `npm install`, dan membuat perintah `lumreels` di `~/.local/bin`.
+3. Saat pertama kali dibuka, layar **Pemeriksaan mesin** muncul: tempel kunci Anthropic atau masuk ke Claude Code, lalu klik **Buat video pertama**.
 
-- Chỉ kiểm, không đổi gì: `curl -fsSL …/install.sh | bash -s -- --dry-run`. Muốn đọc trước: `curl -fsSLO https://raw.githubusercontent.com/lumtekvn/lumreels/main/install/unix/install.sh`, đọc `install.sh`, rồi `bash install.sh`.
-- Tuỳ chọn: `--ref v0.6.0` (tag, commit hoặc nhánh), `--dir <thư mục>` (hoặc `LUMREELS_INSTALL_DIR`), `--bin <thư mục>`, `--yes` (không hỏi trước khi `sudo`), `--no-deps` (chỉ báo thứ còn thiếu).
-- Chạy lại an toàn, và đó cũng là cách cập nhật. `lumreels update` làm y vậy từ bản đã cài, khi bản đó đã có `install/unix/install.sh` (các bản phát hành sau v0.6.0; đang ở v0.6.0 thì chạy lại lệnh một dòng). Bản clone bạn đã chuyển sang nhánh riêng thì giữ nguyên nhánh đó. Log: `~/.lumreels/install.log`.
-- Linux: nhiều bản phân phối có Node cũ hơn 22. Bộ cài chỉ lấy gói `nodejs` của distro khi gói đó từ 22 trở lên; không thì chỉ bạn sang [nodejs.org](https://nodejs.org/en/download) hoặc `nvm install 22`. Chrome nằm chỗ lạ: `export CHROME_PATH=/đường/dẫn/chrome`.
-- `lumreels <lệnh>` chạy CLI, ví dụ `lumreels templates` hay `lumreels make --template 009 --content "…"`.
-- Gỡ: chuyển video muốn giữ ra khỏi `~/.lumreels/app/jobs`, rồi `rm -rf ~/.lumreels/app ~/.local/bin/lumreels`. Khoá và giọng đọc nằm trong `~/.lumreels`, còn đó tới khi bạn xoá thư mục này.
+- Cek saja tanpa mengubah apa pun: `curl -fsSL …/install.sh | bash -s -- --dry-run`.
+- Opsi: `--ref v0.6.0`, `--dir <folder>`, `--bin <folder>`, `--yes`, `--no-deps`.
+- Aman dijalankan ulang untuk memperbarui. `lumreels update` melakukan hal yang sama.
+- `lumreels <perintah>` menjalankan CLI, misalnya `lumreels templates` atau `lumreels make --template 009 --content "…"`.
+- Hapus: pindahkan video yang ingin disimpan dari `~/.lumreels/app/jobs`, lalu `rm -rf ~/.lumreels/app ~/.local/bin/lumreels`.
 
-### Windows: một file, bấm đúp
+### Windows: satu file, klik ganda
 
-1. Tải [`LumReels-Setup.zip`](https://github.com/lumtekvn/lumreels/releases/latest/download/LumReels-Setup.zip) ở [bản phát hành mới nhất](https://github.com/lumtekvn/lumreels/releases/latest), giải nén, rồi bấm đúp `LumReels-Setup.cmd` bên trong.
-2. Bộ cài tự kiểm và cài thứ còn thiếu qua `winget`: **Node 22+**, **ffmpeg**, **Google Chrome**, **Git** (thứ đã có thì bỏ qua), tải LumReels vào `%LOCALAPPDATA%\LumReels\app`, chạy `npm install`, tạo shortcut **LumReels** ở Desktop và Start Menu rồi mở app.
-3. Lần đầu mở, màn **Kiểm tra máy** hiện ra: dán khoá Anthropic hoặc đăng nhập Claude Code, rồi bấm **Làm video đầu tiên**.
+1. Unduh [`LumReels-Setup.zip`](https://github.com/lumtekvn/lumreels/releases/latest/download/LumReels-Setup.zip) dari [rilis terbaru](https://github.com/lumtekvn/lumreels/releases/latest), ekstrak, lalu klik ganda `LumReels-Setup.cmd`.
+2. Pemasang memeriksa dan memasang paket yang kurang lewat `winget`: **Node 22+**, **ffmpeg**, **Google Chrome**, **Git**, mengunduh LumReels ke `%LOCALAPPDATA%\LumReels\app`, menjalankan `npm install`, membuat pintasan **LumReels**, lalu membuka aplikasi.
+3. Saat pertama kali dibuka, layar **Pemeriksaan mesin** muncul: tempel kunci Anthropic atau masuk ke Claude Code, lalu klik **Buat video pertama**.
 
-Hoặc dán 1 lệnh vào PowerShell:
+Atau jalankan di PowerShell:
 
 ```powershell
 powershell -ExecutionPolicy Bypass -c "irm https://raw.githubusercontent.com/lumtekvn/lumreels/main/install/windows/install.ps1 | iex"
 ```
 
-- Không cần quyền admin khi gói có bản cho riêng người dùng (`winget --scope user`); Node và Chrome có thể hỏi quyền admin một lần.
-- Bộ cài lấy **tag phát hành mới nhất** (`v*`); repo chưa có tag thì dùng `main` và in cảnh báo. Ghim bản khác: `-Ref v0.2.0` (tag, commit hoặc nhánh).
-- Chạy lại an toàn: bản đã cài thì chỉ cập nhật về đúng `-Ref` + `npm install`. Chỉ kiểm, không cài gì: `LumReels-Setup.cmd -DryRun`.
-- Log: `%LOCALAPPDATA%\LumReels\install.log`. Máy chưa có `winget`: cài **App Installer** từ Microsoft Store rồi chạy lại.
-- Gỡ: `powershell -ExecutionPolicy Bypass -File "%LOCALAPPDATA%\LumReels\app\install\windows\uninstall.ps1"`. Video đã dựng được chuyển sang `~/.lumreels/backup-…`; khoá và giọng trong `~/.lumreels` giữ nguyên, thêm `-Purge` để xoá cả.
+- Log: `%LOCALAPPDATA%\LumReels\install.log`.
+- Hapus: `powershell -ExecutionPolicy Bypass -File "%LOCALAPPDATA%\LumReels\app\install\windows\uninstall.ps1"`.
 
-**Phần mềm diệt virus cảnh báo.** Vài phần mềm diệt virus (Kaspersky báo `HEUR:Trojan.BAT.Alien.gen`) chặn script cài đặt theo mẫu câu lệnh chứ không theo việc script làm. Các file làm gì: `LumReels-Setup.cmd` chỉ chạy `install.ps1` cùng thư mục (không tải gì); `install.ps1` cài Node, ffmpeg, Chrome, Git qua `winget`, clone repo này rồi `npm install`; `start.cmd` mở cửa sổ PowerShell thu nhỏ để bật server trên máy ở cổng 4400 rồi mở trình duyệt. `-ExecutionPolicy Bypass` chỉ áp cho đúng tiến trình đó, không đổi cấu hình máy. Mọi script đều là chữ thường: đọc trước khi chạy, và so file zip với mã SHA-256 trong ghi chú phát hành.
+### Instalasi manual (semua OS)
 
-**Cho người phát hành (dev):** bộ cài chỉ thấy bản mới khi có tag `v*` trên GitHub. Phát hành: cập nhật `version` trong `package.json`, commit lên `main`, rồi
-`git tag -a v0.2.0 -m "LumReels 0.2.0" && git push origin v0.2.0`. Sau đó gắn `LumReels-Setup.zip` (tạo bằng `node install/windows/make-setup-zip.mjs`) vào bản phát hành và dán mã SHA-256 vào ghi chú. Tag theo dạng `vX.Y.Z` (bộ cài sắp theo số phiên bản, `v0.10.0` mới hơn `v0.9.0`).
-
-### Cài thủ công (mọi hệ điều hành)
-
-Cần **Node 22+**, **ffmpeg** và **Google Chrome**.
+Memerlukan **Node 22+**, **ffmpeg**, dan **Google Chrome**.
 
 ```bash
 git clone https://github.com/lumtekvn/lumreels.git
 cd lumreels
-npm install      # tự chép three/gsap và 25 họ font tiếng Việt
-npm start        # mở http://127.0.0.1:4400
+npm install      # menyalin three/gsap dan 25 keluarga font
+npm start        # buka http://127.0.0.1:4400
 ```
 
-`npm start` kiểm bản mới trên GitHub trước và hỏi có cập nhật không (`git pull`, tự `npm install` nếu thư viện đổi). Giao diện cũng hiện thông báo khi có bản mới. Bỏ qua: `LUMREELS_SKIP_UPDATE=1`; tự đồng ý: `LUMREELS_AUTO_UPDATE=1`.
+`npm start` memeriksa pembaruan di GitHub terlebih dahulu. Lewati dengan `LUMREELS_SKIP_UPDATE=1`; setujui otomatis dengan `LUMREELS_AUTO_UPDATE=1`.
 
-Chọn mẫu → gõ nội dung → chọn thời lượng, nhạc, giọng → **Tạo video**. Giao diện có tiếng Việt và tiếng Anh: tự theo ngôn ngữ trình duyệt, đổi bằng nút **VI / EN** ở góc trên bên phải.
+Pilih template → ketik konten → pilih durasi, musik, suara → **Buat video**. Antarmuka mendukung bahasa Indonesia dan Inggris melalui tombol switch di pojok kanan atas.
 
-<p align="center"><img src="docs/img/ui-luoi-mau.png" alt="Giao diện LumReels: lưới mẫu bên trái, nội dung, thời lượng và âm thanh bên phải" width="88%"></p>
+<p align="center"><img src="docs/img/ui-luoi-mau.png" alt="Antarmuka LumReels: grid template di kiri, konten, durasi, dan audio di kanan" width="88%"></p>
 
-**AI nào dựng cảnh?** LumReels tự chọn theo thứ tự:
+**AI mana yang membangun adegan?** LumReels memilih otomatis berdasarkan urutan:
 
-1. `api`: có khoá Anthropic (xem dưới).
-2. `claude`: máy có [Claude Code](https://claude.com/claude-code) đã đăng nhập (`claude auth login`).
-3. `agent`: không có cả hai thì job dừng chờ, agent bên ngoài viết cảnh qua MCP/REST rồi render.
+1. `api`: kunci Anthropic tersedia.
+2. `claude`: [Claude Code](https://claude.com/claude-code) sudah login (`claude auth login`).
+3. `agent`: job menunggu agent eksternal menulis adegan lewat MCP/REST lalu merender.
 
-Khoá Anthropic sai hoặc bị thu hồi (lỗi 401/403) mà máy có Claude Code thì job ở chế độ *Tự động* tự chuyển sang Claude Code; không có thì job báo lỗi kèm cách sửa.
+**Kunci Anthropic.** Tempel di menu **Pemeriksaan mesin** → *Tempel kunci Anthropic* → **Simpan & uji**. Kunci disimpan di `~/.lumreels/credentials.json` (izin `chmod 600` di macOS/Linux, `icacls` di Windows), tidak pernah ditulis ke `.env` atau log. Urutan prioritas:
 
-**Khoá Anthropic.** Dán khoá trong app: nút **Kiểm tra máy** → ô *Dán khoá Anthropic* → **Lưu và kiểm tra** (app gọi `GET /v1/models`, không tốn token, báo khoá hợp lệ hay không). Khoá lưu ở `~/.lumreels/credentials.json` (đổi thư mục bằng `LUMREELS_HOME`), chỉ tài khoản của bạn đọc được (Windows: `icacls`, macOS/Linux: `chmod 600`), không ghi vào `.env` của repo, không hiện ra log hay giao diện (chỉ 4 ký tự cuối). Khi có nhiều nguồn, LumReels dùng theo thứ tự:
+1. kunci dari aplikasi (`~/.lumreels/credentials.json`);
+2. variabel lingkungan `ANTHROPIC_API_KEY`;
+3. `ANTHROPIC_API_KEY` di file `.env`.
 
-1. khoá nhập trong app (`~/.lumreels/credentials.json`);
-2. biến môi trường `ANTHROPIC_API_KEY` của tiến trình;
-3. `ANTHROPIC_API_KEY` trong file `.env` ở thư mục LumReels.
+**Penyedia AI lain (opsional).** Engine `api` juga mendukung **OpenRouter**, **DeepSeek**, **Gemini**, **Ollama**, **LM Studio**, atau **Kustom** (kompatibel OpenAI `/chat/completions` atau Anthropic `/v1/messages`).
 
-Bấm **Xoá khoá trong app** thì quay về khoá ở mục 2 hoặc 3 (nếu có). Đổi khoá trong app có hiệu lực ngay, không cần khởi động lại.
+**Pemeriksaan mesin** (`GET /api/doctor`) menampilkan Node, ffmpeg, Chrome, ruang disk, AI pembuat adegan (wajib) serta kunci API, Claude Code, suara, Git, Ollama (opsional) beserta langkah perbaikannya.
 
-**Nhà cung cấp AI khác (tuỳ chọn).** Engine `api` cũng có thể đi qua nhà cung cấp bên thứ 3: **Kiểm tra máy** → mục *Nhà cung cấp AI (API)* → chọn **OpenRouter**, **DeepSeek**, **Gemini**, **Ollama** hoặc **LM Studio** (hai cái sau chạy trên máy này), hoặc **Tuỳ chỉnh** (API bất kỳ tương thích OpenAI `/chat/completions` hoặc tương thích Anthropic `/v1/messages`). Điền Base URL (đã điền sẵn theo tài liệu từng nhà), khoá API, tên model cho dựng cảnh / soát / viết lại kịch bản (gõ tự do; soát và viết lại để trống thì dùng model dựng cảnh), bấm **Thử kết nối** (gửi 1 yêu cầu rất ngắn, báo rõ lỗi 401, sai đường dẫn 404, sai tên model, quá giờ) rồi **Lưu và dùng**.
+**Suara narasi** opsional: `pip install vieneu` (Vietnam), `pip install kokoro soundfile` (Inggris), keduanya lokal; `pip install edge-tts` untuk cadangan daring.
 
-- Mỗi nhà cung cấp một khoá, lưu cùng file `~/.lumreels/credentials.json`, cùng cách khoá quyền, chỉ hiện 4 ký tự cuối. Khoá gắn với máy chủ lúc lưu: đổi Base URL sang máy chủ khác thì khoá cũ bị bỏ, không gửi sang máy chủ mới.
-- Base URL phải là `https://`; `http://` chỉ cho `localhost` / `127.0.0.1`.
-- Chi phí: nhập giá $ / 1 triệu token vào/ra nếu muốn theo dõi; không nhập thì chi phí hiện "không rõ" (không lấy giá Anthropic đoán). Ô chọn model Opus/Sonnet/Haiku chỉ áp cho Anthropic.
-- Model chỉ đọc chữ (DeepSeek, phần lớn model local): bỏ tick *Model nhận ảnh*, app sẽ không gửi ảnh mẫu.
-- Cài trong app thắng `.env`: `LLM_PROVIDER`, `LLM_KIND`, `LLM_BASE_URL`, `LLM_API_KEY`, `LLM_GEN_MODEL`, `LLM_REVIEW_MODEL`, `LLM_REWRITE_MODEL`, `LLM_PRICE_IN`, `LLM_PRICE_OUT`, `LLM_VISION`, `LLM_MAX_TOKENS` (xem `.env.example`).
-- Engine **Claude Code** giữ nguyên, luôn dùng tài khoản Claude của bạn. LumReels cố ý không truyền `ANTHROPIC_BASE_URL` của bên thứ 3 cho Claude Code, vì như vậy sẽ gửi token đăng nhập Claude của bạn sang nhà cung cấp đó.
+## Coba dengan agent Anda
 
-**Kiểm tra máy** (`GET /api/doctor`) liệt kê Node, ffmpeg, Chrome, ổ đĩa trống, AI dựng cảnh (bắt buộc) và khoá API, Claude Code, giọng đọc, Git, Ollama (tuỳ chọn), mỗi mục có cách sửa. Lần đầu mở app mà thiếu mục bắt buộc thì màn này tự hiện; đủ rồi mà chưa có video nào thì app hiện thẻ **Làm video đầu tiên** (mẫu 009, dọc 9:16, 10 giây, nội dung mẫu sẵn), bấm một nút là dựng.
-
-**Giọng đọc** là tuỳ chọn: `pip install vieneu` (tiếng Việt), `pip install kokoro soundfile` (tiếng Anh), đều chạy trên máy; `pip install edge-tts` để dự phòng qua mạng. Nhạc và tiếng động không cần cài gì thêm.
-
-## Thử với agent của bạn
-
-LumReels có sẵn MCP server (stdio) ở `mcp/server.mjs`. Cài bằng bộ cài macOS/Linux thì file nằm ở `~/.lumreels/app/mcp/server.mjs`, bộ cài Windows thì ở `%LOCALAPPDATA%\LumReels\app\mcp\server.mjs`; cài tay thì nằm trong thư mục bạn đã clone.
+LumReels menyertakan MCP server (stdio) di `mcp/server.mjs`.
 
 **Claude Code**
 
 ```bash
-claude mcp add --scope user lumreels -- node /đường/dẫn/lumreels/mcp/server.mjs
-claude mcp list    # thấy lumreels Connected là xong
+claude mcp add --scope user lumreels -- node /path/ke/lumreels/mcp/server.mjs
+claude mcp list    # lumreels Connected
 ```
 
 **Codex CLI**
 
 ```bash
-codex mcp add lumreels -- node /đường/dẫn/lumreels/mcp/server.mjs
+codex mcp add lumreels -- node /path/ke/lumreels/mcp/server.mjs
 ```
 
-hoặc tự thêm vào `~/.codex/config.toml`:
+Atau tambahkan ke `~/.codex/config.toml`:
 
 ```toml
 [mcp_servers.lumreels]
 command = "node"
-args = ["/đường/dẫn/lumreels/mcp/server.mjs"]
+args = ["/path/ke/lumreels/mcp/server.mjs"]
 startup_timeout_sec = 30
 tool_timeout_sec = 180
 ```
 
-**Claude Desktop hoặc MCP client khác**
+**Claude Desktop atau klien MCP lain**
 
 ```jsonc
-// claude_desktop_config.json, .mcp.json, hay cấu hình MCP của agent bất kỳ
 {
   "mcpServers": {
-    "lumreels": { "command": "node", "args": ["/đường/dẫn/lumreels/mcp/server.mjs"] }
+    "lumreels": { "command": "node", "args": ["/path/ke/lumreels/mcp/server.mjs"] }
   }
 }
 ```
 
-Agent có các tool `list_templates`, `rewrite_script`, `create_video`, `submit_scene`, `preview_job`, `render_job`, `set_audio`… Ví dụ nhờ agent: *"Mỗi sáng 7h lấy tin mới, dựng video mẫu 009 dài 30 giây rồi để vào Drive."*
+Tool yang tersedia: `list_templates`, `rewrite_script`, `create_video`, `submit_scene`, `preview_job`, `render_job`, `set_audio`…
 
 ```bash
 node cli.mjs make --template 009 --content nd.txt --duration 30 --at 2026-12-01T07:00
-node cli.mjs make --template 009 --content nd.txt --ratio 16:9   # 9:16 (mặc định) · 16:9 · 4:3 · 3:4
+node cli.mjs make --template 009 --content nd.txt --ratio 16:9   # 9:16 (default) · 16:9 · 4:3 · 3:4
 ```
 
-Hướng dẫn có hình từng bước: **[docs/HUONG-DAN-KET-NOI-AGENT.md](docs/HUONG-DAN-KET-NOI-AGENT.md)**.
+Panduan langkah demi langkah: **[docs/HUONG-DAN-KET-NOI-AGENT.md](docs/HUONG-DAN-KET-NOI-AGENT.md)**.
 
-## Cách hoạt động
+## Cara kerja
 
 ```
-nội dung + mẫu ──► PROMPT (guidance của mẫu + luật viết cảnh)
-                    │
-                    ▼
-           AI viết scene/index.html ──► xem thử 16 khung + kiểm font ──► AI tự sửa
-                    │
-                    ▼
-     HyperFrames (Chrome headless) render 1080×1920 30fps ──► trộn nhạc · tiếng động · giọng ──► out.mp4
+konten + template ──► PROMPT (guidance template + aturan adegan)
+                       │
+                       ▼
+              AI menulis scene/index.html ──► pratinjau 16 frame + cek font ──► AI perbaiki
+                       │
+                       ▼
+        HyperFrames (Chrome headless) render 1080×1920 30fps ──► campur musik · efek · suara ──► out.mp4
 ```
 
-Mỗi cảnh là một trang HTML khai báo `VideoScene.define({ duration, render(t) })`: khung hình là hàm thuần theo `t`, nên dùng được DOM, SVG, Canvas, shader WebGL và Three.js mà vẫn render đúng từng khung.
+Setiap adegan berupa halaman HTML yang mendeklarasikan `VideoScene.define({ duration, render(t) })`: frame adalah fungsi murni dari `t`, sehingga mendukung DOM, SVG, Canvas, shader WebGL, dan Three.js dengan render yang konsisten.
 
-## Tài liệu
+## Dokumentasi
 
 | | |
 |---|---|
-| [docs/CHI-TIET.md](docs/CHI-TIET.md) | Biến `.env`, luồng job, CLI/REST/MCP đầy đủ, cây thư mục, âm thanh, **thêm mẫu mới** |
-| [docs/HUONG-DAN-KET-NOI-AGENT.md](docs/HUONG-DAN-KET-NOI-AGENT.md) | Nối Claude, ChatGPT/Codex, hẹn giờ, xuất Google Drive |
-| [engine/AUTHORING.md](engine/AUTHORING.md) | Luật viết cảnh cho AI (hoặc cho người) |
-| [templates/GUIDANCE-SPEC.md](templates/GUIDANCE-SPEC.md) | Khuôn 12 mục để mô tả một phong cách |
+| [docs/CHI-TIET.md](docs/CHI-TIET.md) | Variabel `.env`, alur job, CLI/REST/MCP lengkap, struktur folder, audio, **tambah template baru** |
+| [docs/HUONG-DAN-KET-NOI-AGENT.md](docs/HUONG-DAN-KET-NOI-AGENT.md) | Hubungkan Claude, ChatGPT/Codex, penjadwalan, ekspor Google Drive |
+| [engine/AUTHORING.md](engine/AUTHORING.md) | Aturan penulisan adegan untuk AI (maupun manusia) |
+| [templates/GUIDANCE-SPEC.md](templates/GUIDANCE-SPEC.md) | Struktur 12 bagian untuk mendeskripsikan gaya |
 
-## Giấy phép
+## Lisensi
 
-[MIT](LICENSE). Render bằng [HyperFrames](https://www.npmjs.com/package/hyperframes) (Apache-2.0); font OFL. Repo không kèm video tham chiếu: mẫu nào cũng chỉ là bản mô tả phong cách bằng chữ, mọi chữ trên video lấy từ nội dung của bạn. Giấy phép bên thứ ba (GSAP không phải MIT): [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
+[MIT](LICENSE). Dirender dengan [HyperFrames](https://www.npmjs.com/package/hyperframes) (Apache-2.0); font OFL. Repo tidak menyertakan video referensi: setiap template hanyalah deskripsi gaya dalam bentuk teks, dan seluruh teks video berasal dari konten Anda. Lisensi pihak ketiga (GSAP bukan MIT): [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
 
-<p align="center"><sub>Làm bởi Lumtek · Việt Nam</sub></p>
+<p align="center"><sub>Dibuat oleh Lumtek · Vietnam</sub></p>

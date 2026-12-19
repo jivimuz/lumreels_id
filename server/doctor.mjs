@@ -1,12 +1,12 @@
-// Màn "Kiểm tra máy": GET /api/doctor + nhập/kiểm khoá Anthropic.
-//   GET    /api/doctor             → { requiredOk, items[], key, jobsCount, videosCount, firstVideo }   (?refresh=1: dò lại giọng đọc)
-//          chỉ nhận từ chính app (Origin / Sec-Fetch-Site), kết quả cache 30 s + gộp các lượt gọi trùng.
-//   POST   /api/doctor/key         { key }  → lưu khoá vào ~/.lumreels/credentials.json rồi kiểm ngay
-//   POST   /api/doctor/key/test             → kiểm khoá đang dùng (GET /v1/models, không tốn token)
-//   DELETE /api/doctor/key                  → xoá khoá đã nhập trong app (quay về biến môi trường / .env nếu có)
-// Mỗi mục: { id, level: required|optional, status: ok|missing|warn|off|bad (khoá sai), value, fix: { cmd | url | action } }.
-// Chữ hiển thị (tên mục, giải thích, cách sửa) nằm ở client (i18n), server chỉ trả dữ liệu + lệnh copy được.
-// KHÔNG trả khoá: chỉ 4 ký tự cuối. Không đọc file token của Claude Code: chỉ chạy `claude --version` và `claude auth status`.
+// Màn "Pemeriksaan mesin": GET /api/doctor + impor/periksa khoá Anthropic.
+//   GET    /api/doctor             → { requiredOk, items[], key, jobsCount, videosCount, firstVideo }   (?refresh=1: dò lại narasi)
+//          chỉ nhận từ chính app (Origin / Sec-Fetch-Site), hasil cache 30 s + gộp các lượt panggil duplikat.
+//   POST   /api/doctor/key         { key }  → simpan khoá vào ~/.lumreels/credentials.json rồi periksa ngay
+//   POST   /api/doctor/key/test             → periksa khoá đang pakai (GET /v1/models, không tốn token)
+//   DELETE /api/doctor/key                  → hapus khoá đã impor trong app (quay về variabel lingkungan / .env nếu có)
+// Mỗi mục: { id, level: required|optional, status: ok|missing|warn|off|bad (khoá salah), value, fix: { cmd | url | action } }.
+// Chữ hiển thị (tên mục, giải thích, cách ubah) nằm ở client (i18n), server chỉ kembalikan data + lệnh copy được.
+// KHÔNG kembalikan khoá: chỉ 4 karakter cuối. Không baca file token của Claude Code: chỉ jalankan `claude --version` và `claude auth status`.
 import fs from 'node:fs';
 import { execFile } from 'node:child_process';
 import path from 'node:path';
@@ -14,23 +14,23 @@ import { ROOT, JOBS, listJobs } from '../generator/jobs.mjs';
 import { findClaude, spawnClaude } from '../generator/claude.mjs';
 import { applyKeyPriority, keyInfo } from '../generator/config.mjs';
 import { saveUserKey, removeUserKey, checkKey, cachedCheck, keyShapeOk, readUserKey, credFileRestricted } from '../generator/user-key.mjs';
-import { publicLlm, saveProvider, removeProviderKey, testConnection, activeProviderId, LLMError, isProvider } from '../generator/llm.mjs';
+import { publicLlm, saveProvider, removeProviderKey, testConnection, fetchModels, activeProviderId, LLMError, isProvider } from '../generator/llm.mjs';
 import { ttsAvailable } from '../engine/audio/prefs.mjs';
 import { findChrome } from '../engine/fontcheck.mjs';
 import { stripSecrets } from '../engine/sandbox.mjs';
 
 export const MIN_NODE = 22;
-export const MIN_FREE_GB = 2; // dưới mức này: thiếu (bắt buộc); dưới 5 GB: cảnh báo
+export const MIN_FREE_GB = 2; // dưới mức này: kurang (wajib); dưới 5 GB: peringatan
 const WIN = process.platform === 'win32';
 const MAC = process.platform === 'darwin';
 
-/** Video đầu tiên: 1 mẫu 2D nhẹ (009, độ khó 2, SVG/DOM), nội dung mẫu ngắn tiếng Việt, dọc 9:16, 10 giây. */
+/** Video đầu tiên: 1 mẫu 2D ringan (009, độ khó 2, SVG/DOM), konten mẫu pendek tiếng Việt, dọc 9:16, 10 detik. */
 export const FIRST_VIDEO = {
   templateId: '009',
   durationS: 10,
   aspect: '9:16',
   content: {
-    vi: 'Mỗi tháng để dành 2 triệu, lãi giả định 6%/năm, gộp lãi hằng tháng. Sau 10 năm có khoảng 328 triệu, trong đó tiền tự bỏ vào là 240 triệu, phần lãi khoảng 88 triệu. Kênh: LumReels. CTA: Theo dõi để xem thêm mẹo tiền.',
+    vi: 'Mỗi tháng để dành 2 triệu, lãi giả định 6%/năm, gộp lãi hằng tháng. Sau 10 năm có khoảng 328 triệu, trong đó tiền tự bỏ vào là 240 triệu, phần lãi khoảng 88 triệu. Kênh: LumReels. CTA: Theo dõi để lihat tambah mẹo tiền.',
     en: 'Save $200 a month at an assumed 6% a year, compounded monthly. After 10 years you have about $32,800: $24,000 you put in and about $8,800 of interest. Channel: LumReels. CTA: Follow for more money tips.',
   },
 };
@@ -47,7 +47,7 @@ const FIX = {
   git: WIN ? { cmd: 'winget install --id Git.Git -e' } : MAC ? { cmd: 'xcode-select --install' } : { cmd: 'sudo apt install git' },
 };
 
-/** Chạy lệnh ngắn, không shell, ẩn cửa sổ. Trả { ok, out }. */
+/** Chạy lệnh pendek, không shell, sembunyikan cửa sổ. Trả { ok, out }. */
 function sh(cmd, args, { timeout = 8000, env } = {}) {
   return new Promise((resolve) => {
     try {
@@ -90,12 +90,12 @@ function checkDisk() {
 async function checkClaude() {
   const bin = findClaude();
   if (!bin) return { id: 'claude', level: 'optional', status: 'off', installed: false, loggedIn: false, value: null, fix: FIX.claudeInstall };
-  const env = stripSecrets(process.env, { keep: ['CLAUDE_CODE_OAUTH_TOKEN'] }); // không mang ANTHROPIC_API_KEY: chỉ hỏi phiên đăng nhập
+  const env = stripSecrets(process.env, { keep: ['CLAUDE_CODE_OAUTH_TOKEN'] }); // không mang ANTHROPIC_API_KEY: chỉ tanya sesi đăng impor
   const run = (args) => new Promise((resolve) => {
     let out = '';
     let p;
     try { p = spawnClaude(args, { windowsHide: true, env }); } catch { return resolve({ code: -1, out: '' }); }
-    const timer = setTimeout(() => { try { p.kill(); } catch { /* bỏ qua */ } }, 15000);
+    const timer = setTimeout(() => { try { p.kill(); } catch { /* lewati */ } }, 15000);
     p.stdout.on('data', (d) => { out += d; });
     p.on('error', () => { clearTimeout(timer); resolve({ code: -1, out }); });
     p.on('close', (code) => { clearTimeout(timer); resolve({ code, out }); });
@@ -104,8 +104,8 @@ async function checkClaude() {
   const [ver, st] = await Promise.all([run(['--version']), run(['auth', 'status', '--json'])]);
   const version = (/(\d+\.\d+\.\d+)/.exec(ver.out) || [])[1] || null;
   let loggedIn = null; let authMethod = null;
-  try { const j = JSON.parse(st.out.trim()); if (typeof j.loggedIn === 'boolean') loggedIn = j.loggedIn; authMethod = typeof j.authMethod === 'string' ? j.authMethod.slice(0, 40) : null; } catch { /* bản cũ không có `auth status` */ }
-  // không đọc được trạng thái (bản cũ / lỗi) → "Chưa rõ", KHÔNG coi là đã đăng nhập
+  try { const j = JSON.parse(st.out.trim()); if (typeof j.loggedIn === 'boolean') loggedIn = j.loggedIn; authMethod = typeof j.authMethod === 'string' ? j.authMethod.slice(0, 40) : null; } catch { /* versi lama tidak ada `auth status` */ }
+  // không baca được status (versi lama / galat) → "Chưa rõ", KHÔNG coi là đã đăng impor
   const status = loggedIn === true ? 'ok' : 'warn';
   return { id: 'claude', level: 'optional', status, installed: true, loggedIn, authMethod, value: version, fix: loggedIn === true ? null : FIX.claudeLogin };
 }
@@ -115,14 +115,14 @@ async function checkKeyItem({ deep = true } = {}) {
   if (!info.present) return { id: 'apikey', level: 'optional', status: 'off', ...info, check: null, fix: { action: 'key', url: 'https://console.anthropic.com/settings/keys' } };
   const key = process.env.ANTHROPIC_API_KEY;
   const check = deep ? await checkKey(key) : cachedCheck(key);
-  // khoá nhập trong app mà file không siết được quyền (người khác trên máy đọc được) → cảnh báo
+  // khoá impor trong app mà file không siết được quyền (người khác trên máy baca được) → peringatan
   const fileRestricted = info.source === 'app' ? credFileRestricted() : null;
   let status = check?.valid === false ? 'bad' : check?.valid === true ? 'ok' : 'warn';
   if (status === 'ok' && fileRestricted === false) status = 'warn';
   return { id: 'apikey', level: 'optional', status, ...info, check, fileRestricted, fix: check?.valid === true ? null : { action: 'key', url: 'https://console.anthropic.com/settings/keys' } };
 }
 
-/** Nhà cung cấp AI qua API (Anthropic mặc định, hoặc OpenRouter/DeepSeek/Gemini/Ollama/LM Studio/tuỳ chỉnh). Không có khoá trong kết quả. */
+/** Nhà cung cấp AI qua API (Anthropic default, hoặc OpenRouter/DeepSeek/Gemini/Ollama/LM Studio/tuỳ chỉnh). Tidak ada khoá trong hasil. */
 function llmItem() {
   const pub = publicLlm();
   const cur = pub.providers.find((p) => p.id === pub.active);
@@ -143,7 +143,7 @@ async function checkOllama() {
   try {
     const r = await fetch('http://127.0.0.1:11434/api/version', { signal: AbortSignal.timeout(800) });
     if (r.ok) { const j = await r.json().catch(() => ({})); return { id: 'ollama', level: 'optional', status: 'ok', running: true, value: j.version ? 'v' + j.version : null, fix: null }; }
-  } catch { /* chưa chạy */ }
+  } catch { /* chưa jalankan */ }
   const v = await sh('ollama', ['--version'], { timeout: 4000 });
   const m = /(\d+\.\d+\.\d+)/.exec(v.out);
   if (v.ok && m) return { id: 'ollama', level: 'optional', status: 'warn', running: false, value: 'v' + m[1], fix: { cmd: 'ollama serve' } };
@@ -156,14 +156,14 @@ async function checkGit() {
   return { id: 'git', level: 'optional', status: r.ok && m ? 'ok' : 'off', value: m ? m[1] : null, fix: r.ok && m ? null : FIX.git };
 }
 
-/** Toàn bộ kết quả kiểm. */
+/** Toàn bộ hasil periksa. */
 export async function doctor({ refresh = false, deep = true } = {}) {
   const [ffmpeg, claude, apikey, ollama, git] = await Promise.all([checkFfmpeg(), checkClaude(), checkKeyItem({ deep }), checkOllama(), checkGit()]);
   const node = checkNode(); const chrome = checkChrome(); const disk = checkDisk(); const voice = checkVoice(refresh);
   const llm = llmItem();
   const third = llm.active !== 'anthropic';
-  // AI dựng cảnh (bắt buộc): khoá hợp lệ (hoặc chưa kiểm được) hoặc Claude Code đã đăng nhập.
-  // Đang dùng nhà cung cấp khác Anthropic: cấu hình đủ và chưa bị từ chối khoá.
+  // AI pembuatan adegan (wajib): khoá hợp lệ (hoặc chưa periksa được) hoặc Claude Code đã đăng impor.
+  // Đang pakai penyedia khác Anthropic: cấu hình đủ và chưa ditolak khoá.
   const keyUsable = third ? llm.ready && !['invalid', 'forbidden'].includes(llm.cur.lastTest?.code) : apikey.present && apikey.check?.valid !== false;
   const claudeUsable = claude.installed && claude.loggedIn === true;
   const ai = {
@@ -181,7 +181,7 @@ export async function doctor({ refresh = false, deep = true } = {}) {
     const jobs = listJobs();
     jobsCount = jobs.length;
     videosCount = jobs.filter((j) => j.status === 'done' && fs.existsSync(path.join(JOBS, j.id, 'out.mp4'))).length;
-  } catch { /* bỏ qua */ }
+  } catch { /* lewati */ }
   return {
     platform: process.platform,
     requiredOk: items.filter((i) => i.level === 'required').every((i) => i.status !== 'missing'),
@@ -201,7 +201,7 @@ let cached = null; // { at, opts, data }
 let inflight = null; // { key, promise }
 /** Bỏ cache (khoá vừa đổi). */
 export function invalidateDoctor() { cached = null; }
-/** /api/doctor có cache 30 s và gộp các lượt gọi đang chạy dở (mỗi lượt spawn claude/ffmpeg/git/python). */
+/** /api/doctor có cache 30 s và gộp các lượt panggil sedang berjalan dở (mỗi lượt spawn claude/ffmpeg/git/python). */
 async function doctorCached({ refresh, deep }) {
   const key = `${refresh ? 1 : 0}${deep ? 1 : 0}`;
   if (!refresh && cached && cached.key === key && Date.now() - cached.at < CACHE_MS) return cached.data;
@@ -211,8 +211,8 @@ async function doctorCached({ refresh, deep }) {
   return promise;
 }
 /**
- * GET từ trang lạ cũng chạy được (img / fetch no-cors) → chỉ nhận khi là chính app: Origin (nếu có) phải hợp lệ,
- * Sec-Fetch-Site (nếu có) phải same-origin/none. Không có cả hai = curl/agent cục bộ → cho qua.
+ * GET từ trang lạ lamang jalankan được (img / fetch no-cors) → chỉ nhận khi là chính app: Origin (nếu có) phải hợp lệ,
+ * Sec-Fetch-Site (nếu có) phải same-origin/none. Tidak ada cả hai = curl/agent cục bộ → cho qua.
  */
 function sameApp(req, originOk) {
   const site = String(req.headers['sec-fetch-site'] || '');
@@ -223,34 +223,34 @@ function sameApp(req, originOk) {
 /** Router. Trả true nếu đã xử lý. */
 export async function handleDoctorRoute(req, res, p, url, { send, readBody, originOk }) {
   if (!p.startsWith('/api/doctor')) return false;
-  if (originOk && !sameApp(req, originOk)) { send(res, 403, { error: 'origin không hợp lệ' }); return true; }
+  if (originOk && !sameApp(req, originOk)) { send(res, 403, { error: 'origin tidak valid' }); return true; }
   if (p === '/api/doctor' && req.method === 'GET') {
     send(res, 200, await doctorCached({ refresh: url.searchParams.get('refresh') === '1', deep: url.searchParams.get('deep') !== '0' }));
     return true;
   }
   if (p === '/api/doctor/key' || p === '/api/doctor/key/test') {
     if (!['POST', 'DELETE'].includes(req.method) || (p.endsWith('/test') && req.method !== 'POST')) { send(res, 405, { error: 'method' }); return true; }
-    if (Date.now() - lastKeyOp < 1500) { send(res, 429, { error: 'Bấm chậm lại chút (cách nhau 2 giây)' }); return true; }
+    if (Date.now() - lastKeyOp < 1500) { send(res, 429, { error: 'Bấm lambat lại chút (cách nhau 2 detik)' }); return true; }
     lastKeyOp = Date.now();
     if (p === '/api/doctor/key' && req.method === 'DELETE') {
       let removed;
       try { removed = removeUserKey(); } catch (e) { if (CRED_ERR.has(e.code)) { send(res, e.code === 'restrict' ? 500 : 409, { error: e.message, code: e.code }); return true; } throw e; }
       const info = applyKeyPriority();
       invalidateDoctor();
-      console.log(`[doctor] xoá khoá trong app (${removed ? 'đã xoá' : 'không có'}); đang dùng: ${info.source || 'không có khoá'}`);
+      console.log(`[doctor] hapus khoá trong app (${removed ? 'telah dihapus' : 'tidak ada'}); đang pakai: ${info.source || 'tidak ada khoá'}`);
       send(res, 200, { removed, key: info });
       return true;
     }
     if (p === '/api/doctor/key') {
       const body = await readBody(req, 4096);
       const k = typeof body.key === 'string' ? body.key.trim() : '';
-      if (!keyShapeOk(k) || !k.startsWith('sk-ant-')) { send(res, 400, { error: 'Khoá không đúng dạng: dán nguyên khoá bắt đầu bằng sk-ant-, không có dấu cách.', code: 'shape' }); return true; }
+      if (!keyShapeOk(k) || !k.startsWith('sk-ant-')) { send(res, 400, { error: 'Khoá format tidak valid: dán nguyên khoá mulai bằng sk-ant-, tidak ada spasi.', code: 'shape' }); return true; }
       let saved;
       try { saved = saveUserKey(k); } catch (e) { if (CRED_ERR.has(e.code)) { send(res, e.code === 'restrict' ? 500 : 409, { error: e.message, code: e.code }); return true; } throw e; }
       const info = applyKeyPriority();
       invalidateDoctor();
       const check = await checkKey(k, { fresh: true });
-      console.log(`[doctor] lưu khoá trong app ${saved.hint} (siết quyền file: ${saved.restricted ? 'có' : 'không'}), kiểm: ${check.code}`);
+      console.log(`[doctor] simpan khoá trong app ${saved.hint} (siết quyền file: ${saved.restricted ? 'có' : 'không'}), periksa: ${check.code}`);
       send(res, 200, { saved: true, restricted: saved.restricted, key: info, check });
       return true;
     }
@@ -258,26 +258,32 @@ export async function handleDoctorRoute(req, res, p, url, { send, readBody, orig
     if (!info.present) { send(res, 200, { key: info, check: { valid: false, status: null, code: 'missing' } }); return true; }
     const check = await checkKey(process.env.ANTHROPIC_API_KEY, { fresh: true });
     invalidateDoctor();
-    console.log(`[doctor] kiểm khoá ${info.hint} (${info.source}): ${check.code}`);
+    console.log(`[doctor] periksa khoá ${info.hint} (${info.source}): ${check.code}`);
     send(res, 200, { key: info, check });
     return true;
   }
-  // ---- nhà cung cấp AI (generator/llm.mjs) ----
-  //   POST   /api/doctor/llm        { provider, kind?, baseURL, models{gen,review,rewrite}, price{in,out}, vision, maxTokens, key? } → lưu + chọn dùng
-  //   POST   /api/doctor/llm/test   { provider, kind?, baseURL?, model?, key? } → 1 yêu cầu rất ngắn (giá trị đang gõ, chưa cần lưu)
-  //   DELETE /api/doctor/llm/key    { provider } → xoá khoá đã lưu của nhà đó
+  if (p === '/api/doctor/llm/models' && req.method === 'POST') {
+    const body = await readBody(req, 4096);
+    const r = await fetchModels(body);
+    send(res, r.error && !r.models.length ? 400 : 200, r);
+    return true;
+  }
+  // ---- penyedia AI (generator/llm.mjs) ----
+  //   POST   /api/doctor/llm        { provider, kind?, baseURL, models{gen,review,rewrite}, price{in,out}, vision, maxTokens, key? } → simpan + pilih pakai
+  //   POST   /api/doctor/llm/test   { provider, kind?, baseURL?, model?, key? } → 1 permintaan rất pendek (giá trị đang gõ, chưa cần simpan)
+  //   DELETE /api/doctor/llm/key    { provider } → hapus khoá telah disimpan của nhà đó
   if (p === '/api/doctor/llm' || p === '/api/doctor/llm/test' || p === '/api/doctor/llm/key') {
     const allowed = p === '/api/doctor/llm/key' ? 'DELETE' : 'POST';
     if (req.method !== allowed) { send(res, 405, { error: 'method' }); return true; }
-    if (Date.now() - lastLlmOp < 800) { send(res, 429, { error: 'Bấm chậm lại chút (cách nhau 1 giây)' }); return true; }
+    if (Date.now() - lastLlmOp < 800) { send(res, 429, { error: 'Bấm lambat lại chút (cách nhau 1 detik)' }); return true; }
     lastLlmOp = Date.now();
     const body = await readBody(req, 8192);
     const provider = isProvider(body.provider) ? body.provider : null; // Object.hasOwn: 'constructor'/'__proto__' không lọt
-    if (!provider) { send(res, 400, { error: 'Nhà cung cấp không hợp lệ.', code: 'bad_provider' }); return true; }
+    if (!provider) { send(res, 400, { error: 'Nhà cung cấp tidak valid.', code: 'bad_provider' }); return true; }
     if (p === '/api/doctor/llm/test') {
       const r = await testConnection({ provider, kind: body.kind, baseURL: body.baseURL, model: body.model, models: body.models && typeof body.models === 'object' ? body.models : undefined, key: typeof body.key === 'string' ? body.key : undefined });
       invalidateDoctor();
-      console.log(`[doctor] thử kết nối ${provider}${r.model ? ' · ' + r.model : ''}: ${r.code}${r.status ? ' ' + r.status : ''}${r.ms ? ` (${r.ms} ms)` : ''}`);
+      console.log(`[doctor] thử kết hubungkan ${provider}${r.model ? ' · ' + r.model : ''}: ${r.code}${r.status ? ' ' + r.status : ''}${r.ms ? ` (${r.ms} ms)` : ''}`);
       send(res, 200, { result: r, llm: publicLlm() });
       return true;
     }
@@ -288,7 +294,7 @@ export async function handleDoctorRoute(req, res, p, url, { send, readBody, orig
         throw e;
       }
       invalidateDoctor();
-      console.log(`[doctor] xoá khoá ${provider} (${removed ? 'đã xoá' : 'không có'})`);
+      console.log(`[doctor] hapus khoá ${provider} (${removed ? 'telah dihapus' : 'tidak ada'})`);
       send(res, 200, { removed, llm: publicLlm() });
       return true;
     }
@@ -301,7 +307,7 @@ export async function handleDoctorRoute(req, res, p, url, { send, readBody, orig
         key: typeof body.key === 'string' ? body.key : undefined,
       });
       invalidateDoctor();
-      console.log(`[doctor] lưu nhà cung cấp AI: ${provider}${r.keySaved ? ' + khoá mới' : ''}${r.keyCleared ? ' (đổi host: đã bỏ khoá cũ)' : ''}; đang dùng: ${activeProviderId()}`);
+      console.log(`[doctor] simpan penyedia AI: ${provider}${r.keySaved ? ' + khoá baru' : ''}${r.keyCleared ? ' (đổi host: đã bỏ khoá lama)' : ''}; đang pakai: ${activeProviderId()}`);
       send(res, 200, { saved: true, ...r, llm: publicLlm() });
     } catch (e) {
       if (e instanceof LLMError) { send(res, 400, { error: e.message, code: e.code }); return true; }
@@ -310,8 +316,8 @@ export async function handleDoctorRoute(req, res, p, url, { send, readBody, orig
     }
     return true;
   }
-  send(res, 404, { error: 'không có API này' });
+  send(res, 404, { error: 'tidak ada API này' });
   return true;
 }
 let lastLlmOp = 0;
-const CRED_ERR = new Set(['cred_corrupt', 'cred_unreadable', 'restrict']); // lỗi file khoá: báo lên UI, không ghi đè
+const CRED_ERR = new Set(['cred_corrupt', 'cred_unreadable', 'restrict']); // galat file khoá: báo lên UI, không tulis đè

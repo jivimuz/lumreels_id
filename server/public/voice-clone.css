@@ -1,4 +1,4 @@
-/* "Giọng của tôi" (voice-clone.js). Dùng token màu của style.css. */
+/* "Suara saya" (voice-clone.js). Menggunakan token warna dari style.css. */
 .vc { margin-top: 12px; padding: 12px; border: 1px dashed var(--line); border-radius: 12px; background: var(--panel-2); }
 .vc-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 .vc-head h3 { margin: 0; font-size: 15px; font-weight: 700; color: var(--ink); }

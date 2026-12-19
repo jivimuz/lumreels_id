@@ -1,14 +1,14 @@
-﻿# LumReels: bộ cài một chạm cho Windows 10/11.
-#   Giải nén LumReels-Setup.zip rồi bấm đúp LumReels-Setup.cmd, hoặc trong PowerShell:
+﻿# LumReels: bộ pasang một chạm cho Windows 10/11.
+#   Giải nén LumReels-Setup.zip rồi klik đúp LumReels-Setup.cmd, hoặc trong PowerShell:
 #     powershell -ExecutionPolicy Bypass -File install\windows\install.ps1 [-DryRun] [-NoLaunch]
-# Làm gì: kiểm rồi cài thiếu (qua winget) Node 22+, ffmpeg, Google Chrome, Git → clone/cập nhật mã vào
-#   %LOCALAPPDATA%\LumReels\app → npm install → shortcut "LumReels" ở Desktop + Start Menu → mở app.
-# Chạy lại an toàn: thứ đã có thì bỏ qua, mã đã clone thì chỉ cập nhật.
-# -Ref: tag/commit/nhánh cần cài. Mặc định: tag phát hành mới nhất (v*) trên GitHub; repo chưa có tag nào thì
-#   dùng nhánh mặc định (main) và in cảnh báo. Ghim tag thì app không tự báo bản mới (cài lại để lên tag mới).
-# -DryRun: chỉ kiểm và in việc sẽ làm, không cài, không tải, không tạo gì (trừ file log).
+# Làm gì: periksa rồi pasang kurang (qua winget) Node 22+, ffmpeg, Google Chrome, Git → clone/pembaruan mã vào
+#   %LOCALAPPDATA%\LumReels\app → npm install → shortcut "LumReels" ở Desktop + Start Menu → buka app.
+# Chạy lại aman: thứ sudah ada thì lewati, mã đã clone thì chỉ pembaruan.
+# -Ref: tag/commit/nhánh cần pasang. Default: tag rilis terbaru (v*) trên GitHub; repo belum ada tag nào thì
+#   pakai nhánh default (main) và in peringatan. Ghim tag thì app không tự báo versi baru (pasang lại để lên tag baru).
+# -DryRun: chỉ periksa và in việc sẽ làm, không pasang, không tải, không buat gì (trừ file log).
 # Log: %LOCALAPPDATA%\LumReels\install.log
-# File này phải lưu UTF-8 có BOM (Windows PowerShell 5.1 mới đọc đúng chữ có dấu).
+# File này phải simpan UTF-8 có BOM (Windows PowerShell 5.1 baru baca benar teks có dấu).
 param(
   [switch]$DryRun,
   [switch]$NoLaunch,
@@ -18,7 +18,7 @@ param(
   [string]$Ref = ''
 )
 
-# chạy qua `irm | iex` thì các biến này nằm trong phiên của người dùng: nhớ để trả lại ở cuối
+# jalankan qua `irm | iex` thì các biến này nằm trong sesi của pengguna: nhớ để kembalikan lại ở cuối
 $savedEAP = $ErrorActionPreference; $savedPP = $ProgressPreference; $savedOE = $OutputEncoding
 $savedCOE = $null; try { $savedCOE = [Console]::OutputEncoding } catch { }
 $ErrorActionPreference = 'Stop'
@@ -50,12 +50,12 @@ function Say([string]$kind, [string]$msg, [string]$hint = '') {
     'head' { Write-Host ''; Write-Host $msg -ForegroundColor White }
     default { Write-Host ('    ' + $msg) }
   }
-  if ($hint) { Write-Host ('      Cách sửa: ' + $hint) -ForegroundColor DarkGray }
-  Write-Log ("[{0}] {1}{2}" -f $kind, $msg, $(if ($hint) { ' | Cách sửa: ' + $hint } else { '' }))
+  if ($hint) { Write-Host ('      Cách ubah: ' + $hint) -ForegroundColor DarkGray }
+  Write-Log ("[{0}] {1}{2}" -f $kind, $msg, $(if ($hint) { ' | Cách ubah: ' + $hint } else { '' }))
 }
 
 # Chạy lệnh ngoài (winget/git/npm). PowerShell 5.1 với ErrorActionPreference=Stop biến MỌI dòng stderr (vd "npm warn",
-# "From https://github.com/…" của git) thành lỗi dừng khi có 2>&1 → đặt Continue cục bộ, chỉ tin exit code.
+# "From https://github.com/…" của git) thành galat hentikan khi có 2>&1 → atur Continue cục bộ, chỉ tin exit code.
 # Ghi từng dòng vào log với tiền tố $tag. Trả @{ code; out }.
 function Invoke-Native([string]$tag, [string]$exe, [string[]]$argv) {
   $ErrorActionPreference = 'Continue'
@@ -71,7 +71,7 @@ function Invoke-Native([string]$tag, [string]$exe, [string[]]$argv) {
   return @{ code = [int]$code; out = $lines }
 }
 
-# Tag phát hành mới nhất (v*) trên GitHub, hoặc '' nếu chưa có tag nào / không đọc được.
+# Tag rilis terbaru (v*) trên GitHub, hoặc '' nếu belum ada tag nào / không baca được.
 function Get-LatestTag {
   $r = Invoke-Native 'git' 'git' @('ls-remote', '--tags', '--refs', '--sort=-v:refname', $Repo, 'v*')
   if ($r.code -ne 0) { return '' }
@@ -79,8 +79,8 @@ function Get-LatestTag {
   return ''
 }
 
-# npm (bản khác) hay tự ghi lại package-lock.json. File sinh ra, nhưng để ở trạng thái đã sửa thì git checkout/pull
-# bị chặn và bộ cài không bao giờ lên bản mới → trả về bản đã commit (trước khi cập nhật và sau npm install).
+# npm (bản khác) hay tự tulis lại package-lock.json. File sinh ra, nhưng để ở status đã ubah thì git checkout/pull
+# diblokir và bộ pasang không bao giờ lên versi baru → kembalikan về bản đã commit (sebelum pembaruan và sau npm install).
 function Restore-Lock {
   if ((Invoke-Native 'git' 'git' @('-C', $InstallDir, 'ls-files', '--error-unmatch', 'package-lock.json')).code -ne 0) { return }
   if ((Invoke-Native 'git' 'git' @('-C', $InstallDir, 'diff', '--quiet', '--', 'package-lock.json')).code -eq 0) { return }
@@ -123,15 +123,15 @@ function Find-Chrome {
 
 function Test-Winget { return [bool](Find-Exe 'winget') }
 
-# Cài 1 gói qua winget: thử --scope user trước (không cần quyền admin), không được thì cài bình thường (có thể hiện hộp UAC).
+# Cài 1 gói qua winget: thử --scope user trước (không cần quyền admin), tidak boleh thì pasang normal (dapat tampilkan hộp UAC).
 function Install-WingetPackage([string]$id, [string]$label) {
   $common = @('install', '--id', $id, '-e', '--silent', '--accept-package-agreements', '--accept-source-agreements', '--disable-interactivity')
-  Say 'info' ("Đang cài $label qua winget ($id)…")
+  Say 'info' ("Đang pasang $label qua winget ($id)…")
   Write-Log ("winget " + ($common -join ' ') + ' --scope user')
   $code = (Invoke-Native 'winget' 'winget' ($common + @('--scope', 'user'))).code
   if ($code -ne 0) {
-    Write-Log ("winget --scope user thoát mã $code, thử cài cho cả máy")
-    Say 'info' ("Bản cho riêng người dùng không có, cài cho cả máy (Windows có thể hỏi quyền admin, bấm Yes)…")
+    Write-Log ("winget --scope user keluar dengan kode $code, thử pasang cho cả máy")
+    Say 'info' ("Bản cho riêng pengguna tidak ada, pasang cho cả máy (Windows dapat tanya quyền admin, klik Yes)…")
     $code = (Invoke-Native 'winget' 'winget' $common).code
   }
   Update-SessionPath
@@ -161,7 +161,7 @@ function New-LumIcon([string]$file) {
     $icon.Save($fs)
     $fs.Close()
     return $true
-  } catch { Write-Log ("tạo icon lỗi: " + $_.Exception.Message); return $false }
+  } catch { Write-Log ("buat icon galat: " + $_.Exception.Message); return $false }
 }
 
 function New-Shortcut([string]$lnk, [string]$target, [string]$workDir, [string]$icon) {
@@ -170,24 +170,24 @@ function New-Shortcut([string]$lnk, [string]$target, [string]$workDir, [string]$
   $s.TargetPath = $target
   $s.WorkingDirectory = $workDir
   $s.WindowStyle = 7
-  $s.Description = 'LumReels: dựng video dọc từ mẫu'
+  $s.Description = 'LumReels: pembuatan video dọc từ mẫu'
   if ($icon -and (Test-Path -LiteralPath $icon)) { $s.IconLocation = $icon }
   $s.Save()
 }
 
 function Invoke-Main {
   Write-Log '================================================================'
-  Write-Log ("Bắt đầu cài LumReels{0}. InstallDir=$InstallDir" -f $(if ($DryRun) { ' (DryRun)' } else { '' }))
+  Write-Log ("Bắt đầu pasang LumReels{0}. InstallDir=$InstallDir" -f $(if ($DryRun) { ' (DryRun)' } else { '' }))
   Write-Host ''
-  Write-Host 'LumReels: bộ cài cho Windows' -ForegroundColor White
-  if ($DryRun) { Write-Host '(chạy thử -DryRun: chỉ kiểm, không cài gì)' -ForegroundColor Cyan }
+  Write-Host 'LumReels: bộ pasang cho Windows' -ForegroundColor White
+  if ($DryRun) { Write-Host '(jalankan thử -DryRun: chỉ periksa, không pasang gì)' -ForegroundColor Cyan }
   Write-Host ("Log: $LogFile") -ForegroundColor DarkGray
 
   # ---- 1. Máy ----
   Say 'head' '1. Kiểm máy'
   $os = [Environment]::OSVersion.Version
   if ($os.Major -ge 10) { Say 'ok' ("Windows $($os.Major).$($os.Minor) build $($os.Build)") }
-  else { Say 'fail' "Windows quá cũ ($os)" 'Cần Windows 10 hoặc 11.' }
+  else { Say 'fail' "Windows quá lama ($os)" 'Cần Windows 10 hoặc 11.' }
   Say 'ok' ("PowerShell $($PSVersionTable.PSVersion)")
   if (-not [Environment]::Is64BitOperatingSystem) { Say 'fail' 'Windows 32-bit' 'LumReels cần Windows 64-bit.' }
 
@@ -196,25 +196,25 @@ function Invoke-Main {
     $disk = Get-CimInstance -ClassName Win32_LogicalDisk -Filter ("DeviceID='{0}'" -f $drive)
     $freeGB = [math]::Round($disk.FreeSpace / 1GB, 1)
     if ($freeGB -ge $MIN_FREE_GB) { Say 'ok' ("Ổ $drive còn trống $freeGB GB") }
-    else { Say 'fail' ("Ổ $drive chỉ còn $freeGB GB (cần ít nhất $MIN_FREE_GB GB)") 'Dọn bớt file, hoặc cài vào ổ khác: install.ps1 -InstallDir D:\LumReels\app' }
-  } catch { Say 'warn' 'Không đọc được dung lượng ổ đĩa' }
+    else { Say 'fail' ("Ổ $drive chỉ còn $freeGB GB (cần ít nhất $MIN_FREE_GB GB)") 'Dọn bớt file, hoặc pasang vào ổ khác: install.ps1 -InstallDir D:\LumReels\app' }
+  } catch { Say 'warn' 'Tidak dapat dibaca ukuran ổ đĩa' }
 
   $online = Test-Online
   if ($online) { Say 'ok' 'Có mạng, vào được GitHub' }
-  else { Say 'fail' 'Không vào được github.com' 'Kiểm tra mạng / proxy / VPN rồi chạy lại bộ cài.' }
+  else { Say 'fail' 'Không vào được github.com' 'Kiểm tra mạng / proxy / VPN rồi jalankan ulang bộ pasang.' }
 
   $hasWinget = Test-Winget
-  if ($hasWinget) { Say 'ok' 'Có winget (trình cài gói của Windows)' }
+  if ($hasWinget) { Say 'ok' 'Có winget (trình pasang gói của Windows)' }
   else {
-    Say 'warn' 'Máy chưa có winget' 'Mở Microsoft Store, tìm "App Installer" (Trình cài đặt ứng dụng), bấm Cập nhật/Cài, rồi chạy lại bộ cài. Hoặc tự cài tay: Node 22+ (nodejs.org), ffmpeg (gyan.dev/ffmpeg), Chrome, Git (git-scm.com).'
+    Say 'warn' 'Máy belum ada winget' 'Mở Microsoft Store, cari "App Installer" (Trình pasang atur ứng dụng), klik Cập nhật/Cài, rồi jalankan ulang bộ pasang. Hoặc tự pasang tay: Node 22+ (nodejs.org), ffmpeg (gyan.dev/ffmpeg), Chrome, Git (git-scm.com).'
   }
 
   # ---- 2. Phần mềm cần có ----
   Say 'head' '2. Phần mềm cần có'
   Update-SessionPath
   $deps = @(
-    @{ key = 'node'; label = 'Node.js 22+'; id = 'OpenJS.NodeJS.LTS'; manual = 'Tải bản LTS ở https://nodejs.org rồi cài.' },
-    @{ key = 'ffmpeg'; label = 'ffmpeg'; id = 'Gyan.FFmpeg'; manual = 'Tải ở https://www.gyan.dev/ffmpeg/builds/ và thêm thư mục bin vào PATH.' },
+    @{ key = 'node'; label = 'Node.js 22+'; id = 'OpenJS.NodeJS.LTS'; manual = 'Tải bản LTS ở https://nodejs.org rồi pasang.' },
+    @{ key = 'ffmpeg'; label = 'ffmpeg'; id = 'Gyan.FFmpeg'; manual = 'Tải ở https://www.gyan.dev/ffmpeg/builds/ và tambah folder bin vào PATH.' },
     @{ key = 'chrome'; label = 'Google Chrome'; id = 'Google.Chrome'; manual = 'Tải ở https://www.google.com/chrome/' },
     @{ key = 'git'; label = 'Git'; id = 'Git.Git'; manual = 'Tải ở https://git-scm.com/download/win' }
   )
@@ -229,11 +229,11 @@ function Invoke-Main {
     if ($found) { Say 'ok' ("$($d.label): có ($(if ($detail) { $detail } else { $found }))"); continue }
     $why = $(if ($detail) { " ($detail)" } else { '' })
     if ($DryRun) {
-      if ($hasWinget) { Say 'plan' ("$($d.label): thiếu$why → sẽ cài: winget install --id $($d.id) -e --scope user") }
-      else { Say 'fail' ("$($d.label): thiếu$why") $d.manual }
+      if ($hasWinget) { Say 'plan' ("$($d.label): kurang$why → sẽ pasang: winget install --id $($d.id) -e --scope user") }
+      else { Say 'fail' ("$($d.label): kurang$why") $d.manual }
       continue
     }
-    if (-not $hasWinget) { Say 'fail' ("$($d.label): thiếu$why") $d.manual; continue }
+    if (-not $hasWinget) { Say 'fail' ("$($d.label): kurang$why") $d.manual; continue }
     $code = Install-WingetPackage $d.id $d.label
     $ok = $false
     switch ($d.key) {
@@ -242,15 +242,15 @@ function Invoke-Main {
       'chrome' { $ok = [bool](Find-Chrome) }
       'git' { $ok = [bool](Find-Exe 'git') }
     }
-    if ($ok) { Say 'ok' ("$($d.label): đã cài") }
-    else { Say 'fail' ("$($d.label): cài không xong (winget mã $code)") ("Đóng cửa sổ này, mở lại LumReels-Setup.cmd (PATH mới chỉ có ở cửa sổ mới). Vẫn lỗi thì cài tay: " + $d.manual) }
+    if ($ok) { Say 'ok' ("$($d.label): đã pasang") }
+    else { Say 'fail' ("$($d.label): pasang không xong (winget mã $code)") ("Đóng cửa sổ này, buka ulang LumReels-Setup.cmd (PATH baru chỉ có ở cửa sổ baru). Vẫn galat thì pasang tay: " + $d.manual) }
   }
 
   $n = Get-NodeMajor
   $needCore = (-not (Find-Exe 'git')) -or (-not $n) -or ($n.major -lt $MIN_NODE)
   if ($needCore -and -not $DryRun) {
     Say 'head' 'Dừng lại'
-    Say 'fail' "Thiếu Git hoặc Node $MIN_NODE+ nên chưa lấy mã được" 'Sửa các mục ✗ ở trên rồi chạy lại bộ cài (chạy lại an toàn).'
+    Say 'fail' "Thiếu Git hoặc Node $MIN_NODE+ nên chưa lấy mã được" 'Sửa các mục ✗ di atas rồi jalankan ulang bộ pasang (jalankan ulang aman).'
     return 1
   }
 
@@ -259,27 +259,27 @@ function Invoke-Main {
   $want = $Ref
   if (-not $want) {
     if (Find-Exe 'git') { $want = Get-LatestTag }
-    if ($want) { Say 'ok' "Bản phát hành mới nhất: $want" }
-    else { Say 'warn' 'Repo chưa có tag phát hành (v*): dùng nhánh main, là mã mới nhất chưa qua phát hành' 'Muốn ghim bản cố định: install.ps1 -Ref <tag hoặc commit>' }
+    if ($want) { Say 'ok' "Bản rilis terbaru: $want" }
+    else { Say 'warn' 'Repo belum ada tag rilis (v*): pakai nhánh main, là mã terbaru chưa qua rilis' 'Muốn tulism bản cố định: install.ps1 -Ref <tag hoặc commit>' }
   } else { Say 'info' "Cài theo -Ref $want" }
   $isGit = Test-Path -LiteralPath (Join-Path $InstallDir '.git')
   $isEmpty = -not (Test-Path -LiteralPath $InstallDir) -or -not (Get-ChildItem -LiteralPath $InstallDir -Force -ErrorAction SilentlyContinue | Select-Object -First 1)
   if ($isGit) {
-    if ($DryRun) { Say 'plan' ("Đã có ở $InstallDir → sẽ cập nhật " + $(if ($want) { "về $want (git fetch + checkout)" } else { '(git pull --ff-only)' })) }
+    if ($DryRun) { Say 'plan' ("Đã có ở $InstallDir → sẽ pembaruan " + $(if ($want) { "về $want (git fetch + checkout)" } else { '(git pull --ff-only)' })) }
     else {
       $cur = ((Invoke-Native 'git' 'git' @('-C', $InstallDir, 'describe', '--tags', '--always')).out | Select-Object -First 1)
       Restore-Lock
       if ($want) {
-        # --force: tag phát hành bị dời trên GitHub thì thay tag cũ trên máy, không lỗi mãi
+        # --force: tag rilis bị dời trên GitHub thì thay tag lama trên máy, không galat mãi
         $c = Invoke-Native 'git' 'git' @('-C', $InstallDir, 'fetch', '--quiet', '--tags', '--force', 'origin')
         if ($c.code -eq 0) { $c = Invoke-Native 'git' 'git' @('-C', $InstallDir, 'checkout', '--quiet', $want) }
-        # -Ref là tên nhánh: checkout xong thì kéo bản mới của nhánh đó
+        # -Ref là tên nhánh: checkout xong thì kéo versi baru của nhánh đó
         if ($c.code -eq 0 -and (Invoke-Native 'git' 'git' @('-C', $InstallDir, 'symbolic-ref', '-q', 'HEAD')).code -eq 0) { $c = Invoke-Native 'git' 'git' @('-C', $InstallDir, 'pull', '--ff-only', '--quiet') }
       } else { $c = Invoke-Native 'git' 'git' @('-C', $InstallDir, 'pull', '--ff-only') }
-      if ($c.code -eq 0) { Say 'ok' ("Đã cập nhật mã ở $InstallDir" + $(if ($want) { " ($want)" } else { '' })) }
+      if ($c.code -eq 0) { Say 'ok' ("Đã pembaruan mã ở $InstallDir" + $(if ($want) { " ($want)" } else { '' })) }
       else {
-        # cập nhật hỏng thì báo lỗi, không báo "Cài xong" (người dùng tưởng đã lên bản mới)
-        Say 'fail' "Không cập nhật được (máy có sửa tay, mất mạng, hoặc -Ref không có): vẫn ở bản $cur" "Xem: cd `"$InstallDir`"; git status. Cất phần sửa: git stash, rồi chạy lại bộ cài."
+        # pembaruan hỏng thì báo galat, không báo "Cài xong" (pengguna tưởng đã lên versi baru)
+        Say 'fail' "Không pembaruan được (máy có ubah tay, mất mạng, hoặc -Ref tidak ada): vẫn ở bản $cur" "Xem: cd `"$InstallDir`"; git status. Cất phần ubah: git stash, rồi jalankan ulang bộ pasang."
         return 1
       }
     }
@@ -290,25 +290,25 @@ function Invoke-Main {
       $r = Invoke-Native 'git' 'git' @('clone', '--quiet', $Repo, $InstallDir)
       if ($r.code -eq 0 -and $want) { $r = Invoke-Native 'git' 'git' @('-C', $InstallDir, 'checkout', '--quiet', $want) }
       if ($r.code -eq 0) { Say 'ok' ("Đã tải mã vào $InstallDir" + $(if ($want) { " ($want)" } else { '' })) }
-      else { Say 'fail' 'Tải mã từ GitHub lỗi' 'Kiểm tra mạng (và -Ref có tồn tại không) rồi chạy lại. Xem chi tiết trong install.log.'; return 1 }
+      else { Say 'fail' 'Tải mã từ GitHub galat' 'Kiểm tra mạng (và -Ref có tồn tại không) rồi jalankan ulang. Xem detail trong install.log.'; return 1 }
     }
   } else {
-    Say 'fail' "Thư mục $InstallDir đã có file nhưng không phải bản clone git" 'Đổi tên/xoá thư mục đó, hoặc cài chỗ khác: install.ps1 -InstallDir <thư mục trống>'
+    Say 'fail' "Thư mục $InstallDir sudah ada file nhưng không phải bản clone git" 'Đổi tên/hapus folder đó, hoặc pasang chỗ khác: install.ps1 -InstallDir <folder trống>'
     if (-not $DryRun) { return 1 }
   }
 
   # ---- 4. Thư viện ----
   Say 'head' '4. Thư viện (npm install)'
   if ($DryRun) {
-    if (Test-Path -LiteralPath (Join-Path $InstallDir 'node_modules\hyperframes')) { Say 'plan' 'Đã có node_modules → sẽ chạy lại npm install (nhanh, chỉ bù phần thiếu)' }
-    else { Say 'plan' 'Sẽ chạy: npm install (tải khoảng 300 MB, 2–5 phút)' }
+    if (Test-Path -LiteralPath (Join-Path $InstallDir 'node_modules\hyperframes')) { Say 'plan' 'Đã có node_modules → sẽ jalankan ulang npm install (cepat, chỉ bù phần kurang)' }
+    else { Say 'plan' 'Sẽ jalankan: npm install (tải khoảng 300 MB, 2–5 menit)' }
   } else {
     Push-Location $InstallDir
     try {
-      Say 'info' 'Đang chạy npm install (lần đầu mất 2–5 phút)…'
+      Say 'info' 'Đang jalankan npm install (pertama kali mất 2–5 menit)…'
       $code = (Invoke-Native 'npm' 'npm.cmd' @('install', '--no-audit', '--no-fund')).code
-      if ($code -eq 0) { Say 'ok' 'Đã cài thư viện + font tiếng Việt'; Restore-Lock }
-      else { Say 'fail' "npm install lỗi (mã $code)" "Xem install.log. Thử lại: cd `"$InstallDir`"; npm install" ; return 1 }
+      if ($code -eq 0) { Say 'ok' 'Đã pasang thư viện + font tiếng Việt'; Restore-Lock }
+      else { Say 'fail' "npm install galat (mã $code)" "Xem install.log. Coba lagi: cd `"$InstallDir`"; npm install" ; return 1 }
     } finally { Pop-Location }
   }
 
@@ -316,7 +316,7 @@ function Invoke-Main {
   Say 'head' '5. Shortcut'
   $launcher = Join-Path $InstallDir 'install\windows\start.cmd'
   if (-not $DryRun -and -not (Test-Path -LiteralPath $launcher)) {
-    # bản trên GitHub chưa có launcher (cũ hơn bộ cài này): chép launcher đi kèm bộ cài ra thư mục riêng
+    # bản trên GitHub belum ada launcher (lama hơn bộ pasang này): chép launcher đi kèm bộ pasang ra folder riêng
     $own = $(if ($PSScriptRoot) { Join-Path $PSScriptRoot 'start.cmd' } else { $null })
     if ($own -and (Test-Path -LiteralPath $own)) {
       $ldir = Join-Path $BaseDir 'launcher'
@@ -329,37 +329,37 @@ function Invoke-Main {
   $desktop = [Environment]::GetFolderPath('Desktop')
   $startMenu = Join-Path ([Environment]::GetFolderPath('Programs')) 'LumReels.lnk'
   $desk = Join-Path $desktop 'LumReels.lnk'
-  if ($NoShortcut) { Say 'info' 'Bỏ qua shortcut (-NoShortcut)' }
+  if ($NoShortcut) { Say 'info' 'Lewati shortcut (-NoShortcut)' }
   elseif ($DryRun) {
     foreach ($l in @($desk, $startMenu)) {
-      if (Test-Path -LiteralPath $l) { Say 'ok' "Đã có: $l (sẽ ghi lại cho đúng đích)" } else { Say 'plan' "Sẽ tạo: $l → $launcher" }
+      if (Test-Path -LiteralPath $l) { Say 'ok' "Đã có: $l (sẽ tulis lại cho benar đích)" } else { Say 'plan' "Sẽ buat: $l → $launcher" }
     }
   } elseif (-not (Test-Path -LiteralPath $launcher)) {
-    Say 'fail' 'Không thấy launcher start.cmd' 'Chạy tay: cd vào thư mục app rồi gõ npm start'
+    Say 'fail' 'Không thấy launcher start.cmd' 'Chạy tay: cd vào folder app rồi gõ npm start'
   } else {
     New-LumIcon $icon | Out-Null
     try {
       New-Shortcut $desk $launcher $InstallDir $icon
       New-Shortcut $startMenu $launcher $InstallDir $icon
-      Say 'ok' 'Đã tạo shortcut "LumReels" ở Desktop và Start Menu'
-    } catch { Say 'warn' ('Tạo shortcut lỗi: ' + $_.Exception.Message) "Mở app bằng: `"$launcher`"" }
+      Say 'ok' 'Đã buat shortcut "LumReels" ở Desktop và Start Menu'
+    } catch { Say 'warn' ('Tạo shortcut galat: ' + $_.Exception.Message) "Mở app bằng: `"$launcher`"" }
   }
 
   # ---- Tổng kết ----
   Say 'head' 'Kết quả'
   if ($DryRun) {
-    if ($script:Failed) { Say 'fail' "Có $($script:Failed) mục cần sửa tay trước khi cài (xem ✗ ở trên)" }
-    else { Say 'ok' 'Máy cài được. Chạy lại không có -DryRun để cài thật.' }
+    if ($script:Failed) { Say 'fail' "Có $($script:Failed) mục cần ubah tay sebelum pasang (lihat ✗ di atas)" }
+    else { Say 'ok' 'Máy pasang được. Chạy lại tidak ada -DryRun để pasang thật.' }
     return [int]($script:Failed -gt 0)
   }
   if ($script:Failed) {
-    Say 'fail' "Cài xong nhưng còn $($script:Failed) mục lỗi (xem ✗ ở trên, chi tiết trong $LogFile)"
+    Say 'fail' "Cài xong nhưng còn $($script:Failed) mục galat (lihat ✗ di atas, detail trong $LogFile)"
     return 1
   }
   Say 'ok' 'Cài xong. Mở LumReels bằng shortcut "LumReels" trên Desktop.'
-  Write-Host '    Lần đầu mở, app hiện màn "Kiểm tra máy" để nhập khoá AI hoặc nối Claude Code.' -ForegroundColor DarkGray
+  Write-Host '    Lần đầu buka, app tampilkan màn "Pemeriksaan mesin" để impor khoá AI hoặc hubungkan Claude Code.' -ForegroundColor DarkGray
   if (-not $NoLaunch -and (Test-Path -LiteralPath $launcher)) {
-    Say 'info' 'Đang mở LumReels…'
+    Say 'info' 'Đang buka LumReels…'
     Start-Process -FilePath $launcher -WorkingDirectory $InstallDir -WindowStyle Minimized
   }
   return 0
@@ -368,11 +368,11 @@ function Invoke-Main {
 $code = 1
 try { $code = Invoke-Main }
 catch {
-  Say 'fail' ('Lỗi không lường trước: ' + $_.Exception.Message) "Gửi file $LogFile khi báo lỗi."
+  Say 'fail' ('Galat không lường trước: ' + $_.Exception.Message) "Gửi file $LogFile khi báo galat."
   Write-Log ($_ | Out-String)
 }
 Write-Log ("Kết thúc, mã $code")
-# chạy qua `irm | iex` thì không exit (sẽ đóng luôn cửa sổ PowerShell của người dùng)
+# jalankan qua `irm | iex` thì không exit (sẽ tutup luôn cửa sổ PowerShell của pengguna)
 $ErrorActionPreference = $savedEAP; $ProgressPreference = $savedPP; $OutputEncoding = $savedOE
 if ($savedCOE) { try { [Console]::OutputEncoding = $savedCOE } catch { } }
 if ($PSCommandPath) { exit $code }

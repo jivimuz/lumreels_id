@@ -15,7 +15,7 @@ import { venvPython, WHISPER_MODEL } from '../../edit/env.mjs';
 import { cloneDir, newCloneId, cleanName, cleanRefText, readClone, writeClone, VOICES_DIR } from './voice-store.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
-const PY = process.env.LUMREELS_PYTHON || 'python';
+const PY = process.env.LUMREELS_PYTHON || (process.platform === 'win32' ? 'python' : 'python3');
 const SR = 48000;
 export const CLONE_LIMITS = { minS: 10, maxS: 180, maxBytes: 30 * 1024 * 1024, refMinS: 8, refMaxS: 15 };
 export const CLONE_EXT = new Set(['.wav', '.mp3', '.m4a', '.ogg', '.webm', '.oga', '.opus']);
@@ -44,8 +44,8 @@ export async function transcribe(file, { lang = 'vi', log = () => {} } = {}) {
   try {
     const j = JSON.parse(line);
     if (j.ok) return { text: j.text, device: j.device };
-    log('whisper lỗi: ' + String(j.error).slice(0, 300));
-  } catch { log('whisper lỗi: ' + r.out.trim().split(/\r?\n/).slice(-2).join(' ').slice(0, 300)); }
+    log('galat whisper: ' + String(j.error).slice(0, 300));
+  } catch { log('galat whisper: ' + r.out.trim().split(/\r?\n/).slice(-2).join(' ').slice(0, 300)); }
   return null;
 }
 

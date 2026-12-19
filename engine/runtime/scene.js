@@ -1,12 +1,12 @@
-/* LumReels scene runtime — nạp trong mọi cảnh bằng <script src="./lib/runtime/scene.js"></script>
+/* LumReels scene runtime — dimuat di setiap adegan via <script src="./lib/runtime/scene.js"></script>
  *
- * Cảnh gọi:  VideoScene.define({ duration: 8, fps: 30, width: 1080, height: 1920, render(t) { ... } })
- *   - render(t) vẽ TOÀN BỘ khung tại giây t (tất định, không phụ thuộc khung trước).
- *   - Có thể gọi lại nhiều lần, theo thứ tự bất kỳ (seek lùi, nhảy cóc).
+ * Panggilan:  VideoScene.define({ duration: 8, fps: 30, width: 1080, height: 1920, render(t) { ... } })
+ *   - render(t) menggambar SELURUH frame pada detik t (deterministik, tidak bergantung frame sebelumnya).
+ *   - Dapat dipanggil berulang kali dalam urutan bebas (seek mundur/lompat).
  *
- * Runtime xuất ra:
+ * Ekspor runtime:
  *   window.__scene = { duration, fps, width, height, seek(t) -> Promise, ready -> Promise }
- *   window.__timelines.main = GSAP timeline (paused) để HyperFrames seek được cùng hàm render.
+ *   window.__timelines.main = timeline GSAP (paused) agar HyperFrames dapat melakukan seek ke render.
  */
 (function () {
   'use strict';
@@ -14,11 +14,11 @@
   var ready = new Promise(function (r) { readyResolve = r; });
   window.__timelines = window.__timelines || {};
 
-  // Không dùng requestAnimationFrame (HyperFrames cấm vì chạy theo đồng hồ thật).
+  // Jangan gunakan requestAnimationFrame (dilarang oleh HyperFrames karena mengikuti jam nyata).
   function nextFrame() { return Promise.resolve(); }
 
   function define(opts) {
-    if (!opts || typeof opts.render !== 'function') throw new Error('VideoScene.define cần render(t)');
+    if (!opts || typeof opts.render !== 'function') throw new Error('VideoScene.define memerlukan render(t)');
     var duration = Number(opts.duration) || 8;
     var fps = Number(opts.fps) || 30;
     var width = Number(opts.width) || 1080;
@@ -40,16 +40,16 @@
       if (!setupDone) return;
       opts.render(t);
     }
-    // setup chạy ĐỒNG BỘ ngay trong define để seek đầu tiên đã có DOM đầy đủ.
+    // setup berjalan SINKRON di dalam define agar seek pertama memiliki DOM lengkap.
     var setupResult = null;
-    try { setupResult = opts.setup ? opts.setup() : null; } catch (e) { console.error('[scene] setup lỗi', e); }
+    try { setupResult = opts.setup ? opts.setup() : null; } catch (e) { console.error('[scene] galat setup', e); }
     if (setupResult && typeof setupResult.then === 'function') {
       setupResult.then(function () { setupDone = true; draw(last); });
     } else {
       setupDone = true;
     }
 
-    // Cầu nối HyperFrames: timeline GSAP paused, một tween proxy gọi render(t).
+    // Jembatan HyperFrames: timeline GSAP paused, satu tween proxy memanggil render(t).
     if (window.gsap) {
       var proxy = { t: 0 };
       var tl = window.gsap.timeline({ paused: true });
@@ -59,7 +59,7 @@
 
     Promise.all([fontsReady(), setupResult])
       .then(function () { setupDone = true; draw(last); readyResolve(true); })
-      .catch(function (e) { console.error('[scene] setup lỗi', e); readyResolve(false); });
+      .catch(function (e) { console.error('[scene] galat setup', e); readyResolve(false); });
     draw(0);
 
     window.__scene = {
@@ -70,7 +70,7 @@
     return window.__scene;
   }
 
-  // ---- tiện ích tất định cho cảnh ----
+  // ---- utilitas deterministik untuk adegan ----
   function mulberry32(seed) {
     var a = seed >>> 0;
     return function () {
@@ -101,8 +101,8 @@
 
   // ---- font ----
   var VI_SAMPLE = 'ẮẰẲẴẶ ẤẦẨẪẬ ĐƯƠ Ữ Ỷ Ệ Ọ đươ ệọ 0123456789';
-  /** Chờ font tải xong. specs: mảng chuỗi CSS font ("800 120px 'Barlow Condensed'"); bỏ trống = mọi font
-   *  mà các phần tử chữ trong trang đang dùng. Dùng TRƯỚC khi vẽ chữ lên canvas/WebGL. */
+  /** Tunggu font selesai dimuat. specs: array string CSS font ("800 120px 'Barlow Condensed'"); kosong = semua font
+   *  yang dipakai elemen teks di halaman. Gunakan SEBELUM menggambar teks ke canvas/WebGL. */
   function fontsReady(specs) {
     if (!document.fonts) return Promise.resolve();
     if (!specs) {
@@ -131,7 +131,7 @@
   }
   function firstFamily(ff) { return String(ff).split(',')[0].trim().replace(/^["']|["']$/g, ''); }
   var GENERIC = /^(serif|sans-serif|monospace|cursive|fantasy|system-ui|ui-sans-serif|ui-serif|ui-monospace|emoji|math)$/i;
-  /** Báo chữ đang hiển thị bằng font hệ thống / thiếu glyph. Engine gọi sau khi seek. */
+  /** Laporkan teks yang memakai font sistem / kurang glif. Dipanggil engine setelah seek. */
   function fontReport() {
     var faces = {};
     document.fonts.forEach(function (f) {
@@ -148,7 +148,7 @@
       if (!text) return;
       var fam = firstFamily(cs.fontFamily);
       var base = cs.fontStyle + ' ' + cs.fontWeight + ' 100px ';
-      // Cỡ chữ thật trên khung (cạnh ngắn luôn 1080, tính cả scale của transform): < 28px khó đọc trên điện thoại.
+      // Ukuran font nyata pada bingkai (sisi pendek selalu 1080, termasuk scale transform): < 28px sulit dibaca di ponsel.
       var fs = parseFloat(cs.fontSize) || 0;
       var r = el.getBoundingClientRect();
       var k = el.offsetHeight ? r.height / el.offsetHeight : 1;
@@ -167,7 +167,7 @@
         issues.push({ kind: 'FONT_FALLBACK', text: text.slice(0, 40), font: fam, weight: cs.fontWeight, why: 'chưa tải/không có glyph' });
         return;
       }
-      // Ký tự thiếu glyph: đo 2 lần với 2 fallback khác nhau; chữ có đủ glyph thì bề ngang bằng nhau.
+      // Deteksi glif hilang: ukur 2 kali dengan 2 fallback berbeda; jika lengkap lebarnya sama.
       ctx.font = base + '"' + fam + '", monospace'; var a = ctx.measureText(text).width;
       ctx.font = base + '"' + fam + '", serif'; var b = ctx.measureText(text).width;
       if (Math.abs(a - b) > 0.5) {

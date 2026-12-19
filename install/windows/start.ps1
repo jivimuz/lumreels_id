@@ -1,8 +1,8 @@
-﻿# Launcher LumReels (start.cmd gọi file này, cửa sổ ẩn):
-#   server đã chạy ở cổng 4400 → mở trình duyệt luôn;
-#   chưa chạy → bật `node server/server.mjs` ẩn cửa sổ, đợi cổng 4400 (tối đa 90 giây), rồi mở trình duyệt.
-# Log server: %LOCALAPPDATA%\LumReels\server.log (+ server.err.log). Lỗi → hộp thông báo kèm đường dẫn log.
-# File này phải lưu UTF-8 có BOM (Windows PowerShell 5.1 mới đọc đúng chữ có dấu).
+﻿# Launcher LumReels (start.cmd panggil file này, cửa sổ sembunyikan):
+#   server đã jalankan ở cổng 4400 → buka browser luôn;
+#   chưa jalankan → aktifkan `node server/server.mjs` sembunyikan cửa sổ, đợi cổng 4400 (maksimal 90 detik), rồi buka browser.
+# Log server: %LOCALAPPDATA%\LumReels\server.log (+ server.err.log). Galat → hộp pemberitahuan kèm path log.
+# File này phải simpan UTF-8 có BOM (Windows PowerShell 5.1 baru baca benar teks có dấu).
 param([string]$AppDir = '', [int]$Port = 4400, [switch]$NoBrowser)
 
 $ErrorActionPreference = 'Stop'
@@ -32,20 +32,20 @@ if (-not $AppDir) {
   else { $AppDir = Join-Path $BaseDir 'app' }
 }
 if (-not (Test-Path -LiteralPath (Join-Path $AppDir 'server\server.mjs'))) {
-  Show-Error "Không thấy LumReels ở $AppDir.`nChạy lại bộ cài LumReels-Setup.cmd."
+  Show-Error "Không thấy LumReels ở $AppDir.`nChạy lại bộ pasang LumReels-Setup.cmd."
   exit 1
 }
 
 if (-not (Test-LumReels)) {
   if (Test-PortBusy) {
-    Show-Error "Cổng $Port đang bị chương trình khác dùng, LumReels không bật được.`nTắt chương trình đó, hoặc khởi động lại máy rồi mở lại LumReels."
+    Show-Error "Cổng $Port đang bị chương trình khác pakai, LumReels không aktifkan được.`nTắt chương trình đó, hoặc dimulai ulang máy rồi buka ulang LumReels."
     exit 1
   }
   $machine = [Environment]::GetEnvironmentVariable('Path', 'Machine')
   $user = [Environment]::GetEnvironmentVariable('Path', 'User')
   $env:Path = (@($machine, $user, (Join-Path $env:LOCALAPPDATA 'Microsoft\WinGet\Links')) | Where-Object { $_ }) -join ';'
   $node = Get-Command node -ErrorAction SilentlyContinue | Select-Object -First 1
-  if (-not $node) { Show-Error "Máy chưa có Node.js.`nChạy lại bộ cài LumReels-Setup.cmd."; exit 1 }
+  if (-not $node) { Show-Error "Máy belum ada Node.js.`nChạy lại bộ pasang LumReels-Setup.cmd."; exit 1 }
   $env:PORT = "$Port"
   $log = Join-Path $BaseDir 'server.log'
   $err = Join-Path $BaseDir 'server.err.log'
@@ -57,7 +57,7 @@ if (-not (Test-LumReels)) {
     if ((Get-Date) -gt $deadline) {
       try { Stop-Process -Id $proc.Id -Force } catch { }
       Remove-Item -LiteralPath (Join-Path $BaseDir 'server.pid') -ErrorAction SilentlyContinue
-      Show-Error "LumReels chưa bật được sau 90 giây.`nXem lỗi trong:`n$err"
+      Show-Error "LumReels chưa aktifkan được sau 90 detik.`nXem galat trong:`n$err"
       exit 1
     }
     Start-Sleep -Milliseconds 500

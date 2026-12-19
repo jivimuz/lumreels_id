@@ -1,6 +1,6 @@
-// Số trong lời nói tiếng Việt: rút mọi giá trị số người nói THẬT SỰ nói ra (chữ số "12.990.000", "8GB", "6%",
-// lẫn số đọc bằng chữ "mười hai triệu chín trăm", "một triệu rưỡi", "50 nghìn") để kiểm đồ hoạ không bịa số,
-// và định dạng số kiểu Việt (1.234.567 · 12,99).
+// Số trong lời nói tiếng Việt: rút mọi giá trị số người nói THẬT SỰ nói ra (teks số "12.990.000", "8GB", "6%",
+// lẫn số baca bằng teks "mười hai triệu chín trăm", "một triệu rưỡi", "50 nghìn") để periksa đồ hoạ không bịa số,
+// và format số kiểu Việt (1.234.567 · 12,99).
 
 const DIGIT = { 'không': 0, 'một': 1, 'mốt': 1, 'hai': 2, 'ba': 3, 'bốn': 4, 'tư': 4, 'năm': 5, 'lăm': 5, 'nhăm': 5, 'sáu': 6, 'bảy': 7, 'bẩy': 7, 'tám': 8, 'chín': 9 };
 const MULT = { 'nghìn': 1e3, 'ngàn': 1e3, 'k': 1e3, 'triệu': 1e6, 'tr': 1e6, 'củ': 1e6, 'tỷ': 1e9, 'tỉ': 1e9 };
@@ -11,14 +11,14 @@ export function parseDigits(s) {
   const m = /^(\d{1,3}(?:[.,]\d{3})+|\d+(?:[.,]\d+)?)/.exec(s);
   if (!m) return null;
   const raw = m[1];
-  // nhóm nghìn: 12.990.000 / 300.000 / 1.500 (đúng 3 chữ số sau mỗi dấu); còn lại dấu là phần thập phân
+  // nhóm nghìn: 12.990.000 / 300.000 / 1.500 (benar 3 teks số sau mỗi dấu); tersisa dấu là phần thập phân
   const v = /^\d{1,3}([.,]\d{3})+$/.test(raw) ? Number(raw.replace(/[.,]/g, '')) : Number(raw.replace(',', '.'));
   return Number.isFinite(v) ? { value: v, rest: s.slice(raw.length) } : null;
 }
 
 /**
- * Mọi giá trị số trong dãy chữ. Trả mảng {value, from, to} (chỉ số chữ trong mảng đầu vào).
- * Gồm: từng số đứng riêng, số ghép với hệ số (nghìn/triệu/tỷ/rưỡi), số đọc bằng chữ, và 2 số liền nhau ghép chữ số
+ * Mọi giá trị số trong dãy teks. Trả mảng {value, from, to} (chỉ số teks trong mảng đầu vào).
+ * Gồm: từng số đứng riêng, số ghép với hệ số (nghìn/triệu/tỷ/rưỡi), số baca bằng teks, và 2 số liền nhau ghép teks số
  * ("40 60" → 4060, tên card hay bị máy nghe tách).
  */
 export function extractNumbers(words) {
@@ -31,14 +31,14 @@ export function extractNumbers(words) {
     const d = parseDigits(t);
     const isWordNum = DIGIT[t] !== undefined || t === 'mười' || t === 'mươi' || t === 'trăm';
     if (!d && !isWordNum) { k++; continue; }
-    // một cụm số: chữ số / chữ đọc số / hệ số liền nhau
-    // prev: 'digit' (vừa có chữ số đơn) | 'tens' | 'hundred' | 'mult' | 'linh'
+    // một cụm số: teks số / teks baca số / hệ số liền nhau
+    // prev: 'digit' (vừa có teks số đơn) | 'tens' | 'hundred' | 'mult' | 'linh'
     let total = 0; let cur = 0; let last = 0; let lastMult = 0; let j = k; let any = false; let prev = '';
     for (; j < toks.length; j++) {
       const w = toks[j];
       const dg = parseDigits(w);
       if (dg) {
-        if (any && (prev === 'digit' || prev === 'half')) break; // "40 60", "2 năm", "9 rưỡi 98": số mới, không phải cùng cụm
+        if (any && (prev === 'digit' || prev === 'half')) break; // "40 60", "2 năm", "9 rưỡi 98": số baru, không phải cùng cụm
         push(dg.value, j, j);
         cur += dg.value; last = dg.value; any = true; lastMult = 0; prev = 'digit';
         const unit = norm(dg.rest);
@@ -72,7 +72,7 @@ export function extractNumbers(words) {
       push(v, k, Math.max(k, j - 1));
       if (cur && total) push(cur, k, j - 1);
     }
-    // 2 số chữ số liền nhau → ghép ("40" "60" → 4060)
+    // 2 số teks số liền nhau → ghép ("40" "60" → 4060)
     const a = parseDigits(toks[k]); const b = parseDigits(toks[k + 1] || '');
     if (a && b && /^\d+$/.test(toks[k]) && /^\d+$/.test(toks[k + 1])) push(Number(toks[k] + toks[k + 1]), k, k + 1);
     k = Math.max(k + 1, j);
@@ -80,10 +80,10 @@ export function extractNumbers(words) {
   return out;
 }
 
-/** Số rút từ 1 chuỗi chữ (nhãn, ô bảng do LLM viết). */
+/** Số rút từ 1 chuỗi teks (nhãn, ô bảng do LLM tulis). */
 export const numbersInText = (s) => extractNumbers(String(s).split(/\s+/).filter(Boolean)).map((x) => x.value);
 
-/** v có "được nói ra" không: trùng 1 giá trị trong lời (cho phép đổi đơn vị nghìn/triệu/tỷ). */
+/** v có "được nói ra" không: duplikat 1 giá trị trong lời (cho phép đổi đơn vị nghìn/triệu/tỷ). */
 export function spokenMatch(v, spoken) {
   if (!Number.isFinite(v)) return false;
   const eq = (a, b) => Math.abs(a - b) <= 1e-6 * Math.max(1, Math.abs(b));
@@ -103,24 +103,24 @@ export function fmtVi(v, decimals = null) {
 }
 
 // ---- đơn vị đi kèm số ------------------------------------------------------------------------------------------------
-// Đồ hoạ số phải mang đơn vị người nói dùng. Chữ (đã chuẩn hoá, thường) → đơn vị hiển thị.
+// Đồ hoạ số phải mang đơn vị người nói pakai. Chữ (đã chusembunyikan hoá, thường) → đơn vị hiển thị.
 const UNITS = new Map([
   ['triệu', 'triệu'], ['tr', 'triệu'], ['củ', 'triệu'], ['nghìn', 'nghìn'], ['ngàn', 'nghìn'], ['k', 'nghìn'], ['tỷ', 'tỷ'], ['tỉ', 'tỷ'],
   ['đ', 'đ'], ['đồng', 'đ'], ['vnđ', 'đ'], ['vnd', 'đ'], ['usd', 'USD'], ['đô', 'USD'], ['$', 'USD'],
   ['%', '%'], ['gb', 'GB'], ['g', 'GB'], ['tb', 'TB'], ['mb', 'MB'], ['ghz', 'GHz'], ['mhz', 'MHz'], ['hz', 'Hz'], ['fps', 'FPS'],
   ['w', 'W'], ['oát', 'W'], ['mah', 'mAh'], ['inch', 'inch'], ['nm', 'nm'], ['bit', 'bit'], ['nhân', 'nhân'], ['luồng', 'luồng'],
-  ['năm', 'năm'], ['tháng', 'tháng'], ['tuần', 'tuần'], ['ngày', 'ngày'], ['giờ', 'giờ'], ['phút', 'phút'], ['giây', 'giây'], ['lần', 'lần'], ['độ', '°'],
+  ['năm', 'năm'], ['tháng', 'tháng'], ['tuần', 'tuần'], ['ngày', 'ngày'], ['giờ', 'giờ'], ['menit', 'menit'], ['detik', 'detik'], ['lần', 'lần'], ['độ', '°'],
 ]);
 const normU = (w) => String(w).toLowerCase().normalize('NFC').replace(/^[^\p{L}\p{N}%$]+|[^\p{L}\p{N}%$]+$/gu, '');
-/** Đơn vị hiển thị của 1 chữ ("triệu", "GB", "%"…) hoặc null. */
+/** Đơn vị hiển thị của 1 teks ("triệu", "GB", "%"…) hoặc null. */
 export const unitOf = (w) => UNITS.get(normU(w)) ?? null;
-/** Tên đơn vị đã chuẩn (so sánh 2 đơn vị). */
+/** Tên đơn vị đã chusembunyikan (so sánh 2 đơn vị). */
 export const sameUnit = (a, b) => !!a && !!b && (UNITS.get(normU(a)) ?? normU(a)) === (UNITS.get(normU(b)) ?? normU(b));
 const BRIDGE = new Set(['-', '–', '—', 'đến', 'tới', 'hay', 'hoặc', 'và', 'rưỡi', 'rưởi', 'hơn', 'mấy', 'lẻ', 'x']);
 
 /**
- * Đơn vị người nói đặt ngay sau con số ở chữ thứ idx: dính liền ("16GB", "6%"), chữ kế ("30 triệu", "80 phần trăm"),
- * hoặc sau cả một dãy/khoảng số ("22 -23 triệu", "35, 37, 38 triệu"). Trả {unit, at: chỉ số chữ đơn vị} hoặc null.
+ * Đơn vị người nói atur ngay sau con số ở teks thứ idx: dính liền ("16GB", "6%"), teks kế ("30 triệu", "80 phần trăm"),
+ * hoặc sau cả một dãy/khoảng số ("22 -23 triệu", "35, 37, 38 triệu"). Trả {unit, at: chỉ số teks đơn vị} hoặc null.
  */
 export function unitAfter(tokens, idx) {
   const t = String(tokens[idx] ?? '');
@@ -142,7 +142,7 @@ export function unitAfter(tokens, idx) {
 
 const QFILL = new Set(['sát', 'khoảng', 'tầm', 'hơn', 'gần', 'dưới', 'trên', 'cỡ', 'từ', 'đến', 'tới', 'chỉ', 'còn', 'lên', 'xuống', 'giá', 'chừng', 'ngót', 'hay', 'hoặc', 'và', 'rưỡi', '~', '±', '-', '–', '—', '≈']);
 /**
- * Ô chữ trên đồ hoạ có phải một lượng (chỉ số + chữ đệm "sát/khoảng/tầm…" + đơn vị) không, và đã có đơn vị chưa.
+ * Ô teks trên đồ hoạ có phải một lượng (chỉ số + teks đệm "sát/khoảng/tầm…" + đơn vị) không, và sudah ada đơn vị chưa.
  * "sát 30" → {quantity:true, unit:null} · "35, 37, 38" → quantity · "16GB" → unit GB · "RTX 5070 Ti" → không phải lượng.
  */
 export function quantityText(text) {

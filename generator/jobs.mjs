@@ -1,5 +1,5 @@
-// Kho job + pipeline: tạo job → (hẹn giờ) → sinh cảnh (api | claude | manual) → preview → render → chép ra OUTPUT_DIR.
-// Dùng chung cho CLI, REST server và MCP server.
+// Penyimpanan job + pipeline: buat job → (jadwal) → buat adegan (api | claude | manual) → pratinjau → render → salin ke OUTPUT_DIR.
+// Dipakai bersama oleh CLI, server REST, dan server MCP.
 import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
@@ -12,7 +12,9 @@ import { llmReady, llmKnownRejected } from './llm.mjs';
 import { preview } from '../engine/preview.mjs';
 import { render } from '../engine/render.mjs';
 import { lintScene, syncLib } from '../engine/lib.mjs';
-import { normalizeAudioPrefs, styleFromGuidance } from '../engine/audio/prefs.mjs';
+import { normalizeAudioPrefs, applyAudioPrefs, styleFromGuidance, voiceEngine } from '../engine/audio/prefs.mjs';
+import { loadAudioSpec } from '../engine/audio/mix.mjs';
+import { writeNarration } from './audio-job.mjs';
 import { isRestrictedSource } from '../engine/sandbox.mjs';
 import { resolveTemplate, readGuidance } from '../packs/registry.mjs';
 import { normRatio, dimsOf } from '../engine/ratio.mjs';
@@ -21,33 +23,33 @@ export const ROOT = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
 export const JOBS = path.join(ROOT, 'jobs');
 export const TEMPLATES = path.join(ROOT, 'templates');
 
-// Trạng thái: scheduled → queued → generating → (waiting_agent) → previewing → rendering → done | error
-export const STATUS = ['scheduled', 'queued', 'generating', 'waiting_agent', 'previewing', 'rendering', 'done', 'error'];
-// Chế độ: auto (api → claude → manual) | api | claude | manual (= agent: agent bên ngoài tự viết cảnh)
+// Status: scheduled → queued → generating → (waiting_agent) → previewing → rendering → done | error | cancelled
+export const STATUS = ['scheduled', 'queued', 'generating', 'waiting_agent', 'previewing', 'rendering', 'done', 'error', 'cancelled'];
+// Mode: auto (api → claude → manual) | api | claude | manual (= agent: agent eksternal menulis adegan sendiri)
 export const MODES = ['auto', 'api', 'claude', 'manual'];
 
-/** Danh mục mẫu công khai: [{id, name, blurb, category, genre, technique[], difficulty, narration}]. */
+/** Katalog template publik: [{id, name, blurb, category, genre, technique[], difficulty, narration}]. */
 export function loadCatalog() {
   return JSON.parse(fs.readFileSync(path.join(TEMPLATES, 'catalog.json'), 'utf8'));
 }
-/** Ảnh lưới 4×4 của video tham chiếu (chỉ có trên máy đã chạy tools/fetch_refs.py; repo không kèm). */
+/** Grid 4×4 video referensi (hanya tersedia jika tools/fetch_refs.py sudah dijalankan). */
 export function refSheetPath(id) { return path.join(TEMPLATES, 'ref', id, 'sheet.jpg'); }
-/** Tên phong cách hiện tại của mẫu (job cũ có thể còn lưu tên cũ trong templateTitle). id = mã tham chiếu (gốc hoặc gói). */
+/** Nama gaya template saat ini. id = referensi (bawaan atau paket). */
 export function templateName(id) {
   try { return resolveTemplate(id)?.meta.name || null; } catch { return null; }
 }
-/** File guidance của mẫu (qua packs/registry.mjs: gốc hoặc gói đã cài); mẫu gốc chưa có file vẫn trả đường dẫn cũ. */
+/** File guidance template (lewat packs/registry.mjs: bawaan atau paket terpasang). */
 export function guidancePath(id) {
   const t = resolveTemplate(id);
   return t?.file || path.join(TEMPLATES, 'guidance', `${id}.md`);
 }
 export function hasGuidance(id) { return !!resolveTemplate(id)?.file; }
 
-/** Thư mục job, chặn path traversal: id chỉ gồm chữ/số/_/-, kết quả phải nằm trong jobs/. */
+/** Folder job, cegah path traversal: id hanya huruf/angka/_/-, harus di dalam jobs/. */
 export function jobDir(id) {
-  if (typeof id !== 'string' || !/^[\w-]{1,80}$/.test(id)) throw new Error('jobId không hợp lệ');
+  if (typeof id !== 'string' || !/^[\w-]{1,80}$/.test(id)) throw new Error('jobId tidak valid');
   const d = path.resolve(JOBS, id);
-  if (path.dirname(d) !== path.resolve(JOBS)) throw new Error('jobId không hợp lệ');
+  if (path.dirname(d) !== path.resolve(JOBS)) throw new Error('jobId tidak valid');
   return d;
 }
 const jobFile = (id) => path.join(jobDir(id), 'job.json');
@@ -72,8 +74,9 @@ export function logTo(job) {
 export function readLog(id, max = 200) {
   try { return fs.readFileSync(path.join(jobDir(id), 'log.txt'), 'utf8').split('\n').filter(Boolean).slice(-max); } catch { return []; }
 }
-function update(id, patch) {
+export function updateJob(id, patch) {
   const cur = readJob(id);
+  if (!cur) return null;
   Object.assign(cur, patch);
   return writeJob(cur);
 }
@@ -82,22 +85,22 @@ function setStatus(job, status, extra = {}) {
   Object.assign(cur, extra, { status });
   if (status !== 'error') delete cur.error;
   writeJob(cur);
-  logTo(cur)(`trạng thái → ${status}${extra.error ? ': ' + extra.error : ''}`);
+  logTo(cur)(`status → ${status}${extra.error ? ': ' + extra.error : ''}`);
   return cur;
 }
 
-/** Đổi chuỗi giờ (ISO, hoặc "2026-11-28T07:00" = giờ máy) thành ISO UTC. */
+/** Konversi string waktu (ISO atau "2026-11-28T07:00" = waktu lokal) menjadi ISO UTC. */
 export function parseRunAt(v) {
   if (v === undefined || v === null || v === '') return null;
   const d = new Date(v);
-  if (Number.isNaN(d.getTime())) throw new Error(`Giờ hẹn không hiểu được: ${v} (dùng dạng 2026-11-28T07:00)`);
+  if (Number.isNaN(d.getTime())) throw new Error(`Waktu jadwal tidak dapat dipahami: ${v} (gunakan format 2026-11-28T07:00)`);
   return d.toISOString();
 }
 
-// Thời lượng: 3 giây → 10 phút. Nhận số giây (8, 90) hoặc chuỗi "90", "90s", "1:30", "10:00".
+// Durasi: 3 detik → 10 menit. Menerima detik (8, 90) atau string "90", "90s", "1:30", "10:00".
 export const MIN_DURATION_S = 3;
 export const MAX_DURATION_S = 600;
-/** Đổi thời lượng người dùng gõ thành số giây nguyên. Trống → mặc định (8). Sai dạng / ngoài 3s–10 phút → lỗi. */
+/** Ubah durasi menjadi detik bulat. Kosong → default (8). Salah format / di luar 3 dtk–10 mnt → galat. */
 export function parseDuration(v, fallback = 8) {
   if (v === undefined || v === null || v === '') return fallback;
   let s;
@@ -108,11 +111,11 @@ export function parseDuration(v, fallback = 8) {
     if ((m = /^(\d{1,4})(?:s|giây|giay)?$/.exec(t))) s = Number(m[1]);
     else if ((m = /^(\d{1,2}):([0-5]\d)$/.exec(t))) s = Number(m[1]) * 60 + Number(m[2]);
     else if ((m = /^(\d{1,2})(?:m|p|phút|phut)$/.exec(t))) s = Number(m[1]) * 60;
-    else throw new Error(`Thời lượng không hiểu được: "${v}" (gõ số giây như 90, hoặc phút:giây như 1:30)`);
+    else throw new Error(`Durasi tidak dipahami: "${v}" (ketik detik seperti 90, atau menit:detik seperti 1:30)`);
   }
-  if (!Number.isFinite(s)) throw new Error(`Thời lượng không hợp lệ: ${v}`);
+  if (!Number.isFinite(s)) throw new Error(`Durasi tidak valid: ${v}`);
   s = Math.round(s);
-  if (s < MIN_DURATION_S || s > MAX_DURATION_S) throw new Error(`Thời lượng ${s}s ngoài giới hạn ${MIN_DURATION_S} giây – 10 phút`);
+  if (s < MIN_DURATION_S || s > MAX_DURATION_S) throw new Error(`Durasi ${s} dtk di luar batas ${MIN_DURATION_S} detik – 10 menit`);
   return s;
 }
 /** 90 → "1:30"; 8 → "8s". */
@@ -120,33 +123,32 @@ export function fmtDuration(s) {
   return s < 60 ? `${s}s` : `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
 }
 
-/** Tạo job. input = {templateId, content, durationS=8, aspect='9:16' (| ratio: 9:16 · 16:9 · 4:3 · 3:4), mode, runAt?, source?, guidanceLang?: auto|vi|en} */
+/** Tạo job. input = {templateId, content, durationS=8, aspect='9:16' (| ratio: 9:16 · 16:9 · 4:3 · 3:4), mode, runAt?, source?, guidanceLang?: auto|id|en} */
 export function createJob(input) {
   const raw = String(input.templateId || '').trim();
   const t = resolveTemplate(raw);
-  if (!t) throw new Error(`Không có mẫu ${raw}`);
+  if (!t) throw new Error(`Template tidak ditemukan: ${raw}`);
   const templateId = t.ref;
-  if (!t.file) throw new Error(`Mẫu ${templateId} chưa có guidance`);
+  if (!t.file) throw new Error(`Template ${templateId} belum memiliki guidance`);
   const tpl = { name: t.meta.name, technique: t.meta.technique };
-  const content = String(input.content || '').trim();
-  if (!content) throw new Error('Thiếu nội dung');
-  if (content.length > 4000) throw new Error('Nội dung quá dài (tối đa 4000 ký tự)');
+  const content = String(input.content || '').trim().slice(0, 4000);
+  if (!content) throw new Error('Konten wajib diisi');
   const durationS = parseDuration(input.durationS);
   const aspect = normRatio(input.aspect ?? input.ratio);
   const { width, height } = dimsOf(aspect);
   let mode = input.mode === 'agent' ? 'manual' : (input.mode || 'manual');
-  if (!MODES.includes(mode)) throw new Error(`Chế độ không hợp lệ: ${mode} (auto|api|claude|manual|agent)`);
+  if (!MODES.includes(mode)) throw new Error(`Mode tidak valid: ${mode} (auto|api|claude|manual|agent)`);
   const runAt = parseRunAt(input.runAt);
   const audio = normalizeAudioPrefs(input.audio); // {music, voice, sfx} — xem engine/audio/prefs.mjs
-  const guidanceLang = normGuidanceLang(input.guidanceLang); // bản guidance AI đọc: auto (theo ngôn ngữ nội dung) | vi | en
+  const guidanceLang = normGuidanceLang(input.guidanceLang); // versi guidance yang dibaca AI: auto (sesuai bahasa konten) | id | en
   const model = resolveModel(input.model, tpl.technique); // auto → Opus (3D/shader) | Sonnet (2D)
   const stamp = new Date().toISOString().replace(/[-:T]/g, '').slice(2, 14);
-  // mẫu gói: mã tham chiếu có "." và "/" → id job dùng 6 hex đầu sha256(mã), vẫn khớp ^[\w-]{1,80}$
+  // template paket: id mengandung "." dan "/" → id job memakai 6 hex awal sha256(id)
   const tag = t.source === 'builtin' ? templateId : 'p' + crypto.createHash('sha256').update(templateId).digest('hex').slice(0, 6);
   const id = `${stamp}-${tag}-${crypto.randomBytes(2).toString('hex')}`;
   const dir = path.join(JOBS, id);
   fs.mkdirSync(path.join(dir, 'scene'), { recursive: true });
-  const sheet = t.source === 'builtin' ? refSheetPath(templateId) : null; // L10: không đưa ảnh của gói cho AI
+  const sheet = t.source === 'builtin' ? refSheetPath(templateId) : null; // L10: jangan kirim gambar dari paket ke AI
   const hasRef = !!sheet && fs.existsSync(sheet);
   if (hasRef) fs.copyFileSync(sheet, path.join(dir, 'ref-sheet.jpg'));
   const job = {
@@ -162,9 +164,9 @@ export function createJob(input) {
   return job;
 }
 
-/** Tối đa số mẫu trong 1 lô (chọn nhiều mẫu cùng lúc). */
+/** Maksimal jumlah template dalam 1 batch. */
 export const MAX_BATCH = 12;
-/** "009,45, 062" | ['009', 45] → ['009','045','062'] (bỏ trùng, giữ thứ tự). */
+/** "009,45, 062" | ['009', 45] → ['009','045','062'] (hapus duplikat, jaga urutan). */
 export function parseTemplateIds(v) {
   const raw = Array.isArray(v) ? v : String(v ?? '').split(/[\s,;]+/);
   const ids = [];
@@ -177,72 +179,71 @@ export function parseTemplateIds(v) {
   return ids;
 }
 /**
- * Kiểm cả lô TRƯỚC khi tạo (sai 1 thì từ chối cả lô, không tạo job nào): id phải có trong catalog + có guidance,
- * và các trường chung (nội dung, thời lượng, chế độ, model, giờ hẹn, âm thanh) phải hợp lệ. Trả danh sách id đã chuẩn hoá.
+ * Validasi seluruh batch SEBELUM membuat job (1 salah tolak semua): id harus ada di katalog + memiliki guidance,
+ * dan field umum harus valid. Mengembalikan daftar id yang sudah dinormalisasi.
  */
 export function validateBatch(input) {
   const ids = parseTemplateIds(input.templateIds);
-  if (!ids.length) throw new Error('Thiếu templateIds (chọn ít nhất 1 mẫu)');
-  if (ids.length > MAX_BATCH) throw new Error(`Tối đa ${MAX_BATCH} mẫu mỗi lô (đang có ${ids.length})`);
+  if (!ids.length) throw new Error('templateIds kosong (pilih minimal 1 template)');
+  if (ids.length > MAX_BATCH) throw new Error(`Maksimal ${MAX_BATCH} template per batch (saat ini ${ids.length})`);
   const cat = new Map(ids.map((id) => [id, resolveTemplate(id)]).filter(([, t]) => t).map(([id, t]) => [id, { technique: t.meta.technique, file: t.file }]));
   const unknown = ids.filter((id) => !cat.has(id));
   const noGuide = ids.filter((id) => cat.has(id) && !cat.get(id).file);
   if (unknown.length || noGuide.length) {
     const parts = [];
-    if (unknown.length) parts.push(`không có mẫu ${unknown.join(', ')}`);
-    if (noGuide.length) parts.push(`mẫu ${noGuide.join(', ')} chưa có guidance`);
-    const err = new Error(`Từ chối cả lô: ${parts.join('; ')}`);
+    if (unknown.length) parts.push(`template tidak ditemukan: ${unknown.join(', ')}`);
+    if (noGuide.length) parts.push(`template ${noGuide.join(', ')} belum memiliki guidance`);
+    const err = new Error(`Seluruh batch ditolak: ${parts.join('; ')}`);
     err.badIds = [...unknown, ...noGuide];
     throw err;
   }
-  const content = String(input.content || '').trim();
-  if (!content) throw new Error('Thiếu nội dung');
-  if (content.length > 4000) throw new Error('Nội dung quá dài (tối đa 4000 ký tự)');
+  const content = String(input.content || '').trim().slice(0, 4000);
+  if (!content) throw new Error('Konten wajib diisi');
   parseDuration(input.durationS);
   normRatio(input.aspect ?? input.ratio);
   const mode = input.mode === 'agent' ? 'manual' : (input.mode || 'manual');
-  if (!MODES.includes(mode)) throw new Error(`Chế độ không hợp lệ: ${mode} (auto|api|claude|manual|agent)`);
+  if (!MODES.includes(mode)) throw new Error(`Mode tidak valid: ${mode} (auto|api|claude|manual|agent)`);
   parseRunAt(input.runAt);
   normGuidanceLang(input.guidanceLang);
   normalizeAudioPrefs(input.audio && typeof input.audio === 'object' ? { ...input.audio } : input.audio);
   for (const id of ids) resolveModel(input.model, cat.get(id).technique);
   return ids;
 }
-/** Tạo 1 job cho mỗi mẫu (cùng nội dung/thời lượng/âm thanh/chế độ/model). Kiểm hết trước (validateBatch). Trả mảng job. */
+/** Buat 1 job untuk tiap template. Validasi dulu (validateBatch). Mengembalikan array job. */
 export function createJobs(input) {
   const ids = validateBatch(input);
   const { templateIds: _ignored, ...common } = input;
   return ids.map((templateId) => createJob({ ...common, templateId }));
 }
 
-/** Kích thước khung của job (job cũ không có aspect → 9:16). */
+/** Ukuran bingkai job (job lama tanpa aspect → 9:16). */
 export function jobDims(job) { return dimsOf(job?.aspect || '9:16'); }
 
-/** Job có chạy khoá không (L1–L4): mẫu không phải gốc luôn khoá; mẫu gốc theo cờ LUMREELS_RESTRICT (tính lúc chạy). */
+/** Apakah job berjalan dalam mode terkunci (L1–L4): template non-bawaan selalu terkunci; bawaan mengikuti LUMREELS_RESTRICT. */
 export function jobRestricted(job) {
   return isRestrictedSource(job?.templateSource || 'builtin');
 }
 
-/** auto → api (khoá Anthropic, hoặc nhà cung cấp khác đã cấu hình đủ, xem llm.mjs) → claude (có lệnh claude) → manual. */
+/** auto → api (Anthropic atau penyedia lain di llm.mjs) → claude → manual. */
 export function resolveMode(mode) {
   if (mode !== 'auto') return mode;
-  // khoá đã biết là sai (401/403 gần đây) mà máy có Claude Code → đi thẳng Claude Code, khỏi gọi API ăn 401 trước
+  // kunci diketahui salah (401/403) tapi Claude Code tersedia → langsung pakai Claude Code
   if (llmReady() && !(llmKnownRejected() && findClaude())) return 'api';
   if (findClaude()) return 'claude';
   return 'manual';
 }
 
-/** Thời gian tối đa cho Claude Code viết cảnh: 25 phút, video dài thêm 5 phút mỗi phút video (trần 90 phút). */
+/** Batas waktu Claude Code membuat adegan: 25 menit, video panjang +5 menit per menit video (maks 90 menit). */
 function claudeTimeoutMs(durationS = 8) {
   return Math.min(90, 25 + Math.ceil(Math.max(0, durationS - 60) / 60) * 5) * 60 * 1000;
 }
 
-/** Giành quyền chạy 1 job (chống 2 tiến trình cùng chạy: server + `cli run-due`). */
+/** Ambil kunci eksekusi 1 job (cegah 2 proses berjalan bersamaan). */
 function claim(id) {
   const f = path.join(jobDir(id), '.claim');
   for (let i = 0; i < 2; i++) {
-    try { fs.writeFileSync(f, String(process.pid), { flag: 'wx' }); return true; } catch { /* đã có người giữ */ }
-    try { // người giữ đã chết → thu hồi rồi thử lại
+    try { fs.writeFileSync(f, String(process.pid), { flag: 'wx' }); return true; } catch { /* sudah dipegang proses lain */ }
+    try { // pemilik kunci sudah mati → ambil alih lalu coba ulang
       const pid = Number(fs.readFileSync(f, 'utf8'));
       let alive = false;
       try { process.kill(pid, 0); alive = true; } catch (e) { alive = e.code === 'EPERM'; }
@@ -252,58 +253,86 @@ function claim(id) {
   }
   return false;
 }
-/** Job có tiến trình nào đang thực sự chạy không (file .claim của 1 tiến trình còn sống). */
+/** Apakah ada proses aktif yang menjalankan job ini. */
 export function jobActive(id) {
   try {
     const pid = Number(fs.readFileSync(path.join(jobDir(id), '.claim'), 'utf8'));
     try { process.kill(pid, 0); return true; } catch (e) { return e.code === 'EPERM'; }
   } catch { return false; }
 }
-function release(id) { try { fs.rmSync(path.join(jobDir(id), '.claim'), { force: true }); } catch { /* bỏ qua */ } }
+/** Hapus job yang tidak berjalan. MP4 yang sudah disalin ke folder ekspor tidak terpengaruh. */
+export function deleteJob(id) {
+  const job = readJob(id);
+  if (!job) throw Object.assign(new Error('job not found'), { code: 404 });
+  if (jobActive(id) || ['queued', 'generating', 'previewing', 'rendering'].includes(job.status)) {
+    throw Object.assign(new Error('job is running; wait for it to finish before deleting it'), { code: 409 });
+  }
+  if (!['scheduled', 'waiting_agent', 'done', 'error', 'cancelled'].includes(job.status)) {
+    throw Object.assign(new Error('job cannot be deleted in its current state'), { code: 409 });
+  }
+  const dir = jobDir(id);
+  if (path.dirname(dir) !== path.resolve(JOBS)) throw new Error('invalid job path');
+  fs.rmSync(dir, { recursive: true, force: true });
+  return true;
+}
+function release(id) { try { fs.rmSync(path.join(jobDir(id), '.claim'), { force: true }); } catch { /* abaikan */ } }
 
-/** Chạy job: sinh cảnh theo chế độ rồi render; manual → dừng ở waiting_agent; hẹn giờ chưa tới → giữ scheduled. */
-export async function runJob(id, { force = false } = {}) {
+/** Jalankan job: buat adegan sesuai mode lalu render; manual → berhenti di waiting_agent; belum waktunya → tetap scheduled. */
+export async function runJob(id, { force = false, signal, onProgress } = {}) {
   let job = readJob(id);
-  if (!job) throw new Error('Không thấy job ' + id);
+  if (!job) throw new Error('Job tidak ditemukan: ' + id);
+  if (signal?.aborted) return setStatus(job, 'cancelled');
   if (job.status === 'scheduled' && !force && job.runAt && new Date(job.runAt) > new Date()) return job;
   const engine = resolveMode(job.mode);
   if (engine === 'manual') {
-    // Agent đã nộp cảnh trước rồi hẹn giờ → tới giờ thì render luôn.
-    if (job.runAt && fs.existsSync(path.join(jobDir(id), 'scene', 'index.html'))) return renderJob(id);
+    // Agent sudah mengirim adegan lebih awal → langsung render saat waktunya tiba.
+    if (job.runAt && fs.existsSync(path.join(jobDir(id), 'scene', 'index.html'))) {
+      try { return await renderJob(id, { signal, onProgress }); }
+      catch (e) {
+        if (signal?.aborted || e?.name === 'AbortError') return setStatus(readJob(id) || job, 'cancelled');
+        throw e;
+      }
+    }
     return setStatus(job, 'waiting_agent', { engine });
   }
   if (!claim(id)) return readJob(id);
   try {
     const restricted = jobRestricted(job);
     job = setStatus(job, 'generating', { engine, restricted });
+    onProgress?.({ stage: 'scenes', percent: 20 });
     const log = logTo(job);
     const prompt = fs.readFileSync(path.join(jobDir(id), 'PROMPT.md'), 'utf8');
-    const viaClaude = () => runClaude(jobDir(id), prompt, log, { timeoutMs: claudeTimeoutMs(job.durationS), model: job.model?.alias || job.model?.id, restricted }); // Claude Code nhận alias (opus/sonnet/haiku = bản mới nhất)
-    let r = engine === 'api' ? await runApi(job, jobDir(id), prompt, log, (usage) => update(id, { usage })) : await viaClaude();
+    const viaClaude = () => runClaude(jobDir(id), prompt, log, { timeoutMs: claudeTimeoutMs(job.durationS), model: job.model?.alias || job.model?.id, restricted, signal }); // Claude Code nhận alias (opus/sonnet/haiku = bản mới nhất)
+    let r = engine === 'api' ? await runApi(job, jobDir(id), prompt, log, (usage) => updateJob(id, { usage }), { signal }) : await viaClaude();
+    if (signal?.aborted) return setStatus(readJob(id) || job, 'cancelled');
     if (!r.ok && r.authError) {
-      // Khoá sai/thu hồi (401/403): chế độ Tự động + máy có Claude Code → dựng bằng Claude Code (giống rewrite.mjs)
+      // Kunci salah/dicabut (401/403): mode Otomatis + Claude Code tersedia → alihkan ke Claude Code
       const claudeOk = !!findClaude();
       if (job.mode === 'auto' && claudeOk) {
-        log(`api lỗi ${r.status} (khoá ${r.provider || 'Anthropic'} không hợp lệ) → chuyển sang Claude Code`);
-        job = setStatus(readJob(id), 'generating', { engine: 'claude', fallbackFrom: `api lỗi ${r.status}` });
+        log(`galat api ${r.status} (kunci ${r.provider || 'Anthropic'} tidak valid) → beralih ke Claude Code`);
+        job = setStatus(readJob(id), 'generating', { engine: 'claude', fallbackFrom: `galat api ${r.status}` });
         r = await viaClaude();
       } else r = { ...r, error: authMessage(r.status, { claudeAvailable: claudeOk, provider: r.provider || 'Anthropic' }) };
     }
     if (!r.ok) return setStatus(job, 'error', { error: r.error });
-    return await renderJob(id, { claimed: true });
+    onProgress?.({ stage: 'preview', percent: 35 });
+    return await renderJob(id, { claimed: true, signal, onProgress });
+  } catch (e) {
+    if (signal?.aborted || e?.name === 'AbortError') return setStatus(readJob(id) || job, 'cancelled');
+    throw e;
   } finally {
     release(id);
   }
 }
 
-/** Job đã hẹn mà tới giờ → chạy (lần lượt). Trả danh sách id đã chạy. */
+/** Jalankan job terjadwal yang sudah jatuh tempo secara berurutan. */
 export async function runDue({ log = () => {} } = {}) {
   const now = new Date();
   const due = listJobs().filter((j) => j.status === 'scheduled' && j.runAt && new Date(j.runAt) <= now)
     .sort((a, b) => (a.runAt < b.runAt ? -1 : 1));
   const done = [];
   for (const j of due) {
-    log(`chạy job hẹn giờ ${j.id} (hẹn ${j.runAt})`);
+    log(`menjalankan job terjadwal ${j.id} (${j.runAt})`);
     const r = await runJob(j.id, { force: true });
     done.push({ id: j.id, status: r.status, error: r.error });
   }
@@ -314,12 +343,12 @@ export function dueJobs() {
   return listJobs().filter((j) => j.status === 'scheduled' && j.runAt && new Date(j.runAt) <= now);
 }
 
-/** Agent ngoài nộp cảnh: ghi scene/index.html, kiểm tĩnh như engine. Lỗi → giữ bản cũ. */
+/** Agent eksternal mengirim adegan: tulis scene/index.html, periksa statis. Galat → pertahankan versi lama. */
 export function submitScene(id, html, brief) {
   const job = readJob(id);
-  if (!job) throw new Error('Không thấy job ' + id);
-  if (typeof html !== 'string' || html.length < 50) throw new Error('html rỗng');
-  if (html.length > 2_000_000) throw new Error('html quá lớn (> 2 MB)');
+  if (!job) throw new Error('Job tidak ditemukan: ' + id);
+  if (typeof html !== 'string' || html.length < 50) throw new Error('html kosong');
+  if (html.length > 2_000_000) throw new Error('html terlalu besar (> 2 MB)');
   const sceneDir = path.join(jobDir(id), 'scene');
   fs.mkdirSync(sceneDir, { recursive: true });
   const file = path.join(sceneDir, 'index.html');
@@ -335,40 +364,80 @@ export function submitScene(id, html, brief) {
     const text = typeof brief === 'string' ? brief : JSON.stringify(brief, null, 2);
     fs.writeFileSync(path.join(jobDir(id), 'brief.json'), text);
   }
-  logTo(job)(`nhận scene/index.html (${html.length} ký tự)${lint.warnings.length ? ', cảnh báo: ' + lint.warnings.join('; ') : ''}`);
+  logTo(job)(`menerima scene/index.html (${html.length} karakter)${lint.warnings.length ? ', peringatan: ' + lint.warnings.join('; ') : ''}`);
   return { ok: true, errors: [], warnings: lint.warnings, meta: lint.meta };
 }
 
-/** Chỉ preview (không render). */
-export async function previewJob(id) {
+/** Hanya pratinjau (tanpa render). */
+export async function previewJob(id, { signal } = {}) {
   const job = readJob(id);
-  if (!job) throw new Error('Không thấy job ' + id);
+  if (!job) throw new Error('Job tidak ditemukan: ' + id);
   const dir = jobDir(id);
-  if (!fs.existsSync(path.join(dir, 'scene', 'index.html'))) return { ok: false, errors: ['chưa có scene/index.html'] };
-  return preview(path.join(dir, 'scene'), path.join(dir, 'preview.jpg'), logTo(job), { restricted: jobRestricted(job), expect: jobDims(job) });
+  if (!fs.existsSync(path.join(dir, 'scene', 'index.html'))) return { ok: false, errors: ['scene/index.html belum ada'] };
+  return preview(path.join(dir, 'scene'), path.join(dir, 'preview.jpg'), logTo(job), { restricted: jobRestricted(job), expect: jobDims(job), signal });
 }
 
-/** Preview + render một job đã có scene/index.html. */
-export async function renderJob(id, { quality = 'looks', audio, claimed = false } = {}) {
+/** Pratinjau + render job yang sudah memiliki scene/index.html. */
+export async function renderJob(id, { quality = 'looks', audio, claimed = false, signal, onProgress } = {}) {
   let job = readJob(id);
-  if (!job) throw new Error('Không thấy job ' + id);
+  if (!job) throw new Error('Job tidak ditemukan: ' + id);
   if (!claimed && !claim(id)) return job;
   try {
     const dir = jobDir(id);
     const log = logTo(job);
-    if (!fs.existsSync(path.join(dir, 'scene', 'index.html'))) return setStatus(job, 'error', { error: 'chưa có scene/index.html' });
+    if (!fs.existsSync(path.join(dir, 'scene', 'index.html'))) return setStatus(job, 'error', { error: 'scene/index.html belum ada' });
     const restricted = jobRestricted(job);
     job = setStatus(job, 'previewing');
-    const pv = await preview(path.join(dir, 'scene'), path.join(dir, 'preview.jpg'), log, { restricted, expect: jobDims(job) });
+    onProgress?.({ stage: 'preview', percent: 35 });
+    const pv = await preview(path.join(dir, 'scene'), path.join(dir, 'preview.jpg'), log, { restricted, expect: jobDims(job), signal });
     if (!pv.ok) return setStatus(job, 'error', { error: pv.errors.join('; ') });
     job = setStatus(job, 'rendering');
-    // job.audio: chuỗi = file âm thanh ghép thẳng (cũ); object = tuỳ chọn {music, voice, sfx} áp lên scene/audio.json
+    onProgress?.({ stage: 'rendering', percent: 40, renderPercent: 0 });
+    // job.audio: string = file audio langsung (lama); object = opsi {music, voice, sfx} untuk scene/audio.json
     const audioFile = audio || (typeof job.audio === 'string' ? path.join(dir, job.audio) : undefined);
-    // gói đã gỡ: không đọc được guidance nữa → bỏ fallbackStyle (cảnh + PROMPT.md đã có sẵn trong job)
+    // paket sudah dihapus: guidance tidak tersedia → lewati fallbackStyle
     const g = readGuidance(job.templateId);
-    const audioPrefs = job.audio && typeof job.audio === 'object' ? { ...job.audio, ...(g ? { fallbackStyle: styleFromGuidance(g) } : {}) } : undefined;
-    const rr = await render(path.join(dir, 'scene'), path.join(dir, 'out.mp4'), { quality, audio: audioFile, audioPrefs, log, restricted, expect: jobDims(job) });
+    const lang = job.outputLang || 'id';
+    const defaultSpk = lang === 'en' ? 'edge:en-US-AvaMultilingualNeural' : 'edge:id-ID-ArdiNeural';
+    const audioPrefs = job.audio && typeof job.audio === 'object' ? { ...job.audio, fallbackVoice: defaultSpk, ...(g ? { fallbackStyle: styleFromGuidance(g) } : {}) } : undefined;
+
+    try {
+      let spec = null;
+      try { spec = loadAudioSpec(path.join(dir, 'scene')); } catch { /* belum ada */ }
+      const applied = applyAudioPrefs(spec, audioPrefs);
+      const voicePref = audioPrefs?.voice;
+      const lang = job.outputLang || 'id';
+      const defaultSpk = lang === 'en' ? 'edge:en-US-AvaMultilingualNeural' : 'edge:id-ID-ArdiNeural';
+      const spk = voicePref && voicePref !== 'none' ? (voicePref === 'auto' ? defaultSpk : voicePref) : null;
+      const ve = spk ? voiceEngine(spk) : null;
+      if (ve && (!applied || !applied.voice?.lines?.length)) {
+        log('narasi: membuat narasi otomatis…');
+        const duration = job.durationS || 30;
+        const lines = await writeNarration(job, applied, duration, { log, lang: ve.lang || lang });
+        const finalSpec = { ...(applied || { music: null, sfx: [] }), voice: { speaker: ve.speaker, engine: ve.engine, lines } };
+        fs.mkdirSync(path.join(dir, 'scene'), { recursive: true });
+        fs.writeFileSync(path.join(dir, 'scene', 'audio.json'), JSON.stringify(finalSpec, null, 2));
+      }
+    } catch (e) {
+      log('PERINGATAN penulisan narasi otomatis: ' + e.message);
+    }
+
+    const rr = await render(path.join(dir, 'scene'), path.join(dir, 'out.mp4'), {
+      quality,
+      audio: audioFile,
+      audioPrefs,
+      log,
+      restricted,
+      expect: jobDims(job),
+      signal,
+      onProgress: (renderPercent) => onProgress?.({
+        stage: 'rendering',
+        percent: 40 + Math.round(Math.min(100, Math.max(0, Number(renderPercent) || 0)) * 0.55),
+        renderPercent,
+      }),
+    });
     if (!rr.ok) return setStatus(job, 'error', { error: rr.errors.join('; ') });
+    onProgress?.({ stage: 'finalizing', percent: 98, renderPercent: 100 });
     const v = rr.probe?.streams?.find((s) => s.width) || {};
     const output = { mp4: 'out.mp4', preview: 'preview.jpg', width: v.width, height: v.height, fps: v.r_frame_rate, duration: Number(rr.probe?.format?.duration) };
     const exported = exportOutput(job, log);
@@ -388,7 +457,7 @@ function localDate(d = new Date()) {
   return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`;
 }
 
-/** Chép out.mp4 sang OUTPUT_DIR (vd thư mục Google Drive for Desktop). Không có OUTPUT_DIR → bỏ qua. */
+/** Salin out.mp4 ke OUTPUT_DIR (mis. folder Google Drive). Jika kosong → lewati. */
 export function exportOutput(job, log = () => {}) {
   const outDir = config.outputDir();
   if (!outDir) return null;
@@ -398,15 +467,15 @@ export function exportOutput(job, log = () => {}) {
     let name = `${base}.mp4`;
     for (let i = 2; fs.existsSync(path.join(outDir, name)); i++) name = `${base}-${i}.mp4`;
     fs.copyFileSync(path.join(jobDir(job.id), 'out.mp4'), path.join(outDir, name));
-    log(`đã chép ra OUTPUT_DIR: ${path.join(outDir, name)}`);
+    log(`disalin ke OUTPUT_DIR: ${path.join(outDir, name)}`);
     return path.join(outDir, name);
   } catch (e) {
-    log(`chép ra OUTPUT_DIR lỗi: ${e.message}`);
+    log(`gagal menyalin ke OUTPUT_DIR: ${e.message}`);
     return null;
   }
 }
 
-/** Khi server khởi động lại: job đang chạy dở (không còn ai giữ) thì đánh lỗi. Job hẹn giờ giữ nguyên. */
+/** Saat server mulai ulang: tandai job yang sedang berjalan tanpa pemilik sebagai error. Job terjadwal tetap dipertahankan. */
 export function markStale() {
   for (const j of listJobs()) {
     if (!['queued', 'generating', 'previewing', 'rendering'].includes(j.status)) continue;
@@ -414,11 +483,11 @@ export function markStale() {
     if (fs.existsSync(lock)) {
       const pid = Number(fs.readFileSync(lock, 'utf8'));
       let alive = false;
-      try { process.kill(pid, 0); alive = true; } catch { /* chết rồi */ }
+      try { process.kill(pid, 0); alive = true; } catch { /* sudah berhenti */ }
       if (alive) continue;
       release(j.id);
-    } else if (j.status === 'queued') continue; // queued không ai giữ: để scheduler chạy lại
-    setStatus(j, 'error', { error: 'server khởi động lại khi job đang chạy' });
+    } else if (j.status === 'queued') continue; // queued tanpa pemilik: biarkan penjadwal menjalankannya lagi
+    setStatus(j, 'error', { error: 'server dimulai ulang saat job sedang berjalan' });
   }
 }
 

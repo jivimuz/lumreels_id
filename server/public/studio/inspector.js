@@ -1,5 +1,5 @@
-// Bảng phải của Studio: đổi theo icon cột trái (Phụ đề · Nhạc · Zoom · Đồ hoạ · Sửa bằng lời) và theo khối đang chọn.
-// Chữ từ server (dòng phụ đề, tên nhạc, ô đồ hoạ, lời sửa) chỉ vào DOM qua textContent / value / new Option.
+// Bảng phải của Studio: đổi theo icon cột trái (Subtitle · Nhạc · Zoom · Đồ hoạ · Sửa bằng lời) và theo khối đang pilih.
+// Chữ từ server (dòng subtitle, tên musik, ô đồ hoạ, lời ubah) chỉ vào DOM qua textContent / value / new Option.
 import { el, tx, icon, iconBtn, fmtT, fmtDb, paintWords, plain, clamp, r2, t, I } from './util.js';
 
 const GFX_KEYS = ['kicker', 'title', 'unit', 'label', 'prefix', 'value', 'suffix', 'old', 'text', 'a', 'b'];
@@ -22,7 +22,7 @@ export class Inspector {
     if (extra) h.push(extra);
     this.head.replaceChildren(...h);
   }
-  /** Vẽ lại bảng theo chế độ. light=true: chỉ cập nhật chữ, không dựng lại ô đang gõ. */
+  /** Vẽ lại bảng theo mode. light=true: chỉ pembaruan teks, không dựng lại ô đang gõ. */
   render() {
     const mode = this.ctx.mode();
     const a = document.activeElement;
@@ -41,7 +41,7 @@ export class Inspector {
     if (ro && mode !== 'ai') this.body.prepend(tx('p', 'st-note', 'st.readOnly'));
   }
   lightUpdate() {
-    // dòng đang gõ: cập nhật chữ ở danh sách (nếu có) — giữ nguyên ô nhập
+    // dòng đang gõ: pembaruan teks ở danh sách (nếu có) — pertahankan ô impor
     for (const li of this.body.querySelectorAll('.st-ln[data-u]')) {
       const l = this.ctx.store.doc.lines.find((x) => x.u === li.dataset.u); if (!l) continue;
       const tm = li.querySelector('.tm'); if (tm) tm.textContent = fmtT(l.start);
@@ -50,7 +50,7 @@ export class Inspector {
   }
   commit(fn, key) { return key ? this.ctx.store.commitTyping(key, fn) : this.ctx.store.commit(fn); }
 
-  // ---- Phụ đề ----
+  // ---- Subtitle ----
   renderCap() {
     const st = this.ctx.store; const n = this.ctx.review.pending();
     this.setHead('cap', 'st.trCap');
@@ -108,7 +108,7 @@ export class Inspector {
     const row = el('div', 'st-row');
     const acts = el('span', 'st-acts');
     const hiB = iconBtn('hi', 'st.markHi', 'mini'); hiB.disabled = ro;
-    hiB.addEventListener('mousedown', (e) => e.preventDefault()); // giữ vùng chọn trong ô chữ
+    hiB.addEventListener('mousedown', (e) => e.preventDefault()); // giữ vùng pilih trong ô teks
     hiB.addEventListener('click', () => this.toggleHi(inp, l.u));
     const sp = iconBtn('split', 'man.split', 'mini'); sp.disabled = ro;
     sp.addEventListener('click', () => this.ctx.splitAtHead(l.u));
@@ -121,13 +121,13 @@ export class Inspector {
     const out = [inp, row];
     for (const it of this.ctx.review.inLine(l)) {
       const p = el('p', 'st-ainote');
-      p.append(icon('warn'), it.kind === 'fix' ? t('st.aiFixed', { heard: it.heard, text: it.text || '∅' }) : t('st.figCheck', { text: it.text, said: it.heard }));
+      p.append(icon('warn'), it.kind === 'fix' ? t('st.aiFixed', { heard: it.heard, text: it.text || '∅' }) : t('st.figCheck', { text: it.text, salahd: it.heard }));
       out.push(p);
     }
     if (bad) out.push(el('p', 'st-err', t('st.lineErr.' + bad)));
     return out;
   }
-  /** Bọc / bỏ bọc *…* quanh chữ đang chọn trong ô (chữ nhấn). Không chọn gì: từ ở con trỏ. */
+  /** Bọc / bỏ bọc *…* quanh teks đang pilih trong ô (teks nhấn). Không pilih gì: từ ở con trỏ. */
   toggleHi(inp, u) {
     let a = inp.selectionStart ?? 0; let b = inp.selectionEnd ?? 0; const v = inp.value;
     if (a === b) { while (a > 0 && !/\s/.test(v[a - 1])) a--; while (b < v.length && !/\s/.test(v[b])) b++; }
@@ -165,7 +165,7 @@ export class Inspector {
     const cb = el('input', null, null, { type: 'checkbox', role: 'switch' }); cb.checked = st.doc.hi; cb.disabled = ro;
     cb.addEventListener('change', () => this.commit((d) => { d.hi = cb.checked; }));
     sw.append(cb, tx('span', null, 'man.hiShort'), tx('small', null, 'man.hiTip'));
-    // reel nhập vào: phụ đề tắt sẵn (chữ đã nằm trong cảnh), bật ở đây
+    // reel impor vào: subtitle matikan sẵn (teks đã nằm trong cảnh), aktifkan ở đây
     const sh = el('label', 'st-switch');
     const cs = el('input', null, null, { type: 'checkbox', role: 'switch' }); cs.checked = st.doc.show !== false; cs.disabled = ro;
     cs.addEventListener('change', () => this.commit((d) => { d.show = cs.checked; }));
@@ -182,7 +182,7 @@ export class Inspector {
       smp.append(el('span', null, c.upper ? 'AB' : 'Ab'));
       const hi = el('span', null, c.upper ? 'C' : 'c'); hi.style.color = c.hi || l.hi; smp.append(hi);
       if (c.box) smp.style.background = c.box.bg;
-      b.append(smp, el('span', 'nm', I.lang === 'en' ? l.nameEn : l.name));
+      b.append(smp, el('span', 'nm', (I.lang === 'en' || I.lang === 'id') ? l.nameEn : l.name));
       b.addEventListener('click', () => this.commit((d) => { d.look = l.id; }));
       grid.append(b);
     }
@@ -223,7 +223,7 @@ export class Inspector {
     this.body.replaceChildren(...kids);
   }
 
-  // ---- Cần xem lại ----
+  // ---- Cần lihat lại ----
   renderReview() { this.setHead('warn', 'st.reviewH'); this.body.replaceChildren(this.reviewBody()); }
   reviewBody() {
     const R = this.ctx.review; const items = R.items();
@@ -516,7 +516,7 @@ export class Inspector {
     const kids = [tx('p', 'st-hint', 'st.aiHint'), form];
     if (changes > 0) kids.push(el('p', 'st-note warn', t('st.aiPending', { n: changes })));
     if (st.view.readOnly) kids.push(tx('p', 'st-note', 'st.readOnly'));
-    // các lần sửa
+    // các lần ubah
     const revs = v?.revisions || [];
     if (revs.length) {
       kids.push(tx('h4', 'st-h4', 'ed.histH'));

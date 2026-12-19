@@ -1,6 +1,6 @@
-// Gói mẫu .lumpack: hộp "Nhập gói" (chọn file → xem trước → Cài) và trang "Gói của tôi" (xem, gỡ, xuất).
-// API: packs/http.mjs. L9: MỌI chữ lấy từ gói (tên, tác giả, liên hệ, mô tả, guidance) chỉ đi vào textContent;
-// không innerHTML, không href/src/style lấy từ gói (ảnh do server ghép từ id/slug đã kiểm).
+// Paket template .lumpack: hộp "Nhập gói" (pilih file → pratinjau → Cài) và trang "Gói của tôi" (lihat, hapus, ekspor).
+// API: packs/http.mjs. L9: MỌI teks lấy từ gói (tên, penulis, liên hệ, mô tả, guidance) chỉ đi vào textContent;
+// không innerHTML, không href/src/style lấy từ gói (ảnh do server ghép từ id/slug đã periksa).
 // Báo cho app.js / edit-panel.js bằng sự kiện window 'lumreels:packs' {detail:{show?, removed?}}.
 (() => {
   const I = window.I18N;
@@ -23,7 +23,7 @@
   const PROV = ['original', 'own-video', 'style-study'];
   const notify = (detail = {}) => window.dispatchEvent(new CustomEvent('lumreels:packs', { detail }));
 
-  /** Chữ guidance có tô vàng các từ cần đọc kỹ (mark), dựng bằng nút chữ — không bao giờ phân tích như HTML. */
+  /** Chữ guidance có tô vàng các từ cần baca kỹ (mark), dựng bằng nút teks — không bao giờ analisis như HTML. */
   function markedText(text, words) {
     const pre = h('pre', { class: 'pk-text' });
     const list = (words || []).filter(Boolean).map((w) => w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'));
@@ -145,7 +145,7 @@
   function previewView() {
     const v = imp.view;
     const p = v.pack || {};
-    const name = (I.lang === 'en' && p.nameEn) || p.name || t('pk.noName');
+    const name = ((I.lang === 'en' || I.lang === 'id') && p.nameEn) || p.name || t('pk.noName');
     const head = h('div', { class: 'pk-sum' },
       h('div', { class: 'pk-name' }, h('span', { class: 'src src-pack', text: t('src.pack') }), h('span', { class: 'n', text: name }), p.version ? h('span', { class: 'v', text: 'v' + p.version }) : null),
       p.description ? h('p', { class: 'pk-desc', text: p.description }) : null,
@@ -260,7 +260,7 @@
   }
   function packCard(p) {
     const local = p.source === 'local';
-    const name = (I.lang === 'en' && p.nameEn) || p.name;
+    const name = ((I.lang === 'en' || I.lang === 'id') && p.nameEn) || p.name;
     const open = mine.open.has(p.id);
     const head = h('div', { class: 'mp-h' },
       h('span', { class: 'src src-' + (local ? 'local' : 'pack'), text: t(local ? 'src.local' : 'src.pack') }),
@@ -301,7 +301,7 @@
     if (mine.open.has(id)) { mine.open.delete(id); renderMine(); return; }
     mine.open.add(id); renderMine();
     if (!mine.details.has(id)) {
-      try { const r = await fetch('/api/packs/' + encodeURIComponent(id)); if (r.ok) { mine.details.set(id, await r.json()); renderMine(); } } catch { /* bỏ qua: vẫn có danh sách mục */ }
+      try { const r = await fetch('/api/packs/' + encodeURIComponent(id)); if (r.ok) { mine.details.set(id, await r.json()); renderMine(); } } catch { /* lewati: vẫn có danh sách mục */ }
     }
   }
   async function del(url) {
@@ -396,7 +396,7 @@
     return box;
   }
 
-  // ---- nút mở ----
+  // ---- nút buka ----
   document.addEventListener('click', (e) => {
     if (e.target.closest?.('[data-pack-import]')) { e.preventDefault(); openImport(); }
     else if (e.target.closest?.('[data-packs-open]')) { e.preventDefault(); openMine(); }

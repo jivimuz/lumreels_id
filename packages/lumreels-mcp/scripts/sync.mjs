@@ -1,4 +1,4 @@
-// Đồng bộ gói lumreels-mcp với app ở gốc repo, chạy mỗi lần ra bản app mới (trước npm publish / mcp-publisher publish):
+// Đồng bộ gói lumreels-mcp với app ở gốc repo, jalankan mỗi lần ra bản app baru (trước npm publish / mcp-publisher publish):
 //   node packages/lumreels-mcp/scripts/sync.mjs
 // 1. version = version của app (package.json gốc) → package.json gói, mcpb/manifest.json, server.json.
 // 2. tools.json = ảnh chụp tools/list của mcp/server.mjs thật (qua client MCP SDK) → server dự phòng và manifest MCPB.
@@ -67,9 +67,9 @@ console.log(`tools.json: ${snap.length} tools`);
 const manifestFile = path.join(PKG, 'mcpb', 'manifest.json');
 const manifest = readJson(manifestFile);
 manifest.version = version;
-// MCPB: mô tả tool 1 dòng tiếng Anh (danh bạ quốc tế đọc). App thêm tool mới mà chưa có ở đây thì dừng, bắt bổ sung.
+// MCPB: mô tả tool 1 dòng tiếng Anh (danh bạ quốc tế baca). App tambah tool baru mà belum ada ở đây thì hentikan, bắt bổ sung.
 const missing = snap.map((t) => t.name).filter((n) => !TOOLS_EN[n]);
-if (missing.length) { console.error(`Thiếu mô tả tiếng Anh cho tool: ${missing.join(', ')} → thêm vào TOOLS_EN trong sync.mjs`); process.exit(1); }
+if (missing.length) { console.error(`Thiếu mô tả tiếng Anh cho tool: ${missing.join(', ')} → tambah vào TOOLS_EN trong sync.mjs`); process.exit(1); }
 manifest.tools = snap.map((t) => ({ name: t.name, description: TOOLS_EN[t.name] }));
 writeJson(manifestFile, manifest);
 
@@ -129,7 +129,7 @@ writeJson(path.join(PKG, 'server.json'), {
 });
 console.log('server.json written');
 
-/** Zip tất định (giờ cố định 1980-01-01, thứ tự cố định, deflate) → cùng nội dung ra cùng SHA-256. */
+/** Zip tất định (giờ cố định 1980-01-01, urutan cố định, deflate) → cùng konten ra cùng SHA-256. */
 function zip(entries) {
   const locals = []; const centrals = []; let offset = 0;
   for (const [name, data] of entries) {

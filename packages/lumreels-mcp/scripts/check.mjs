@@ -1,11 +1,11 @@
-// Kiểm gói lumreels-mcp đầu-cuối (chạy sau sync.mjs):  node packages/lumreels-mcp/scripts/check.mjs [--offline]
-// 1. server.json hợp lệ theo schema chính thức của MCP Registry (tải từ $schema; --offline thì dùng bản tải sẵn
+// Kiểm gói lumreels-mcp đầu-cuối (jalankan sau sync.mjs):  node packages/lumreels-mcp/scripts/check.mjs [--offline]
+// 1. server.json hợp lệ theo schema chính thức của MCP Registry (tải từ $schema; --offline thì pakai bản tải sẵn
 //    qua biến SERVER_SCHEMA_FILE) + luật riêng: mô tả ≤100, mcpName khớp, version đồng bộ, SHA-256 của .mcpb khớp.
 // 2. tools.json khớp tools/list của mcp/server.mjs thật.
-// 3. npm pack → cài tarball vào thư mục tạm → chạy bin qua client MCP SDK:
-//    a) LUMREELS_DIR = repo này → tools/list đủ tool của app, gọi list_templates chạy thật;
-//    b) không có bản cài (LUMREELS_DIR sai, LOCALAPPDATA/HOME trỏ thư mục rỗng) → tools/list vẫn đủ, tool báo lỗi kèm link cài.
-// 4. Giải nén .mcpb → chạy server/bin như Claude Desktop (LUMREELS_DIR còn là chỗ giữ chưa thay) → không có bản cài vẫn lỗi đẹp.
+// 3. npm pack → pasang tarball vào folder tạm → jalankan bin qua client MCP SDK:
+//    a) LUMREELS_DIR = repo này → tools/list đủ tool của app, panggil list_templates jalankan thật;
+//    b) tidak ada bản pasang (LUMREELS_DIR salah, LOCALAPPDATA/HOME trỏ folder rỗng) → tools/list vẫn đủ, tool báo galat kèm link pasang.
+// 4. Giải nén .mcpb → jalankan server/bin như Claude Desktop (LUMREELS_DIR còn là chỗ giữ chưa thay) → tidak ada bản pasang vẫn galat bagus.
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -38,7 +38,7 @@ const ajv = new Ajv({ strict: false, allErrors: true });
 addFormats(ajv);
 const valid = ajv.validate(schema, server);
 check(valid, `server.json hợp lệ theo ${server.$schema}`, valid ? '' : ajv.errorsText());
-check(server.description.length <= 100, `description ≤100 ký tự (${server.description.length})`);
+check(server.description.length <= 100, `description ≤100 karakter (${server.description.length})`);
 check(pkg.mcpName === server.name, `package.json mcpName = server.json name (${server.name})`);
 check(fs.readFileSync(path.join(PKG, 'README.md'), 'utf8').includes(`mcp-name: ${server.name}`), 'README gói có dòng mcp-name');
 const versions = [pkg.version, server.version, manifest.version, snap.appVersion, ...server.packages.map((p) => p.version)];
@@ -65,19 +65,19 @@ const live = await connect(process.execPath, [path.join(ROOT, 'mcp', 'server.mjs
 const liveTools = (await live.client.listTools()).tools.map((t) => t.name);
 check(live.client.getServerVersion()?.version === appVersion, `mcp/server.mjs báo serverInfo.version = ${appVersion}`, live.client.getServerVersion()?.version);
 await live.client.close();
-check([server.description, manifest.description].every((d) => d.includes('160+')), 'mô tả ghi "160+ styles"');
+check([server.description, manifest.description].every((d) => d.includes('160+')), 'mô tả tulis "160+ styles"');
 check(manifest.tools.every((t) => t.description && !/[à-ỹđĐ]/i.test(t.description)), 'mô tả tool trong manifest MCPB là tiếng Anh');
 {
   const { candidates, locate } = await import('../lib/locate.mjs');
   const tilde = candidates({ LUMREELS_DIR: '~/lumreels' })[0];
-  check(tilde.dir === path.join(os.homedir(), 'lumreels'), 'LUMREELS_DIR "~/lumreels" mở ~ ra thư mục nhà', tilde.dir);
+  check(tilde.dir === path.join(os.homedir(), 'lumreels'), 'LUMREELS_DIR "~/lumreels" buka ~ ra folder nhà', tilde.dir);
   const rel = locate({ LUMREELS_DIR: 'app', LOCALAPPDATA: '' });
-  check(!rel.ok && /absolute path/.test(rel.problems?.[0] || ''), 'LUMREELS_DIR tương đối bị từ chối, báo rõ', rel.problems?.[0]);
+  check(!rel.ok && /absolute path/.test(rel.problems?.[0] || ''), 'LUMREELS_DIR tương đối ditolak, báo rõ', rel.problems?.[0]);
 }
 const snapNames = snap.tools.map((t) => t.name);
 check(JSON.stringify(liveTools) === JSON.stringify(snapNames), `tools.json khớp app (${snapNames.length} tool)`);
 
-// 3. npm pack + cài tarball
+// 3. npm pack + pasang tarball
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'lumreels-mcp-check-'));
 const packOut = execSync(`npm pack --json --pack-destination "${tmp}"`, { cwd: PKG, encoding: 'utf8' });
 const packed = JSON.parse(packOut)[0];
@@ -89,22 +89,22 @@ fs.mkdirSync(inst);
 fs.writeFileSync(path.join(inst, 'package.json'), '{"name":"t","private":true}');
 execSync(`npm install --no-audit --no-fund --ignore-scripts "${path.join(tmp, packed.filename)}"`, { cwd: inst, stdio: 'ignore' });
 const bin = path.join(inst, 'node_modules', 'lumreels-mcp', 'bin', 'lumreels-mcp.mjs');
-check(fs.existsSync(bin) && fs.existsSync(path.join(inst, 'node_modules', '.bin', process.platform === 'win32' ? 'lumreels-mcp.cmd' : 'lumreels-mcp')), 'cài tarball ra bin lumreels-mcp');
+check(fs.existsSync(bin) && fs.existsSync(path.join(inst, 'node_modules', '.bin', process.platform === 'win32' ? 'lumreels-mcp.cmd' : 'lumreels-mcp')), 'pasang tarball ra bin lumreels-mcp');
 const empty = path.join(tmp, 'empty-home');
 fs.mkdirSync(empty);
 const noInstallEnv = { ...process.env, LUMREELS_DIR: path.join(tmp, 'khong-co'), LOCALAPPDATA: empty, USERPROFILE: empty, HOME: empty };
 
-// 3a. có bản cài
+// 3a. có bản pasang
 {
   const { client } = await connect(process.execPath, [bin], { ...process.env, LUMREELS_DIR: ROOT }, inst);
   const names = (await client.listTools()).tools.map((t) => t.name);
-  check(JSON.stringify(names) === JSON.stringify(liveTools), `có bản cài: tools/list đủ ${names.length} tool qua launcher`);
-  const r = await client.callTool({ name: 'list_templates', arguments: { query: 'tài chính' } });
+  check(JSON.stringify(names) === JSON.stringify(liveTools), `có bản pasang: tools/list đủ ${names.length} tool qua launcher`);
+  const r = await client.callTool({ name: 'list_templates', arguments: { query: 'keuangan' } });
   const n = r.isError ? -1 : JSON.parse(r.content[0].text).count;
-  check(!r.isError && n > 0, `có bản cài: list_templates chạy thật (${n} mẫu)`);
+  check(!r.isError && n > 0, `có bản pasang: list_templates jalankan thật (${n} mẫu)`);
   await client.close();
 }
-// 3b. không có bản cài
+// 3b. tidak ada bản pasang
 async function expectFallback(label, command, args, env, cwd) {
   const { client, stderr } = await connect(command, args, env, cwd);
   const info = client.getServerVersion();
@@ -112,18 +112,18 @@ async function expectFallback(label, command, args, env, cwd) {
   check(JSON.stringify(names) === JSON.stringify(snapNames), `${label}: tools/list vẫn đủ ${names.length} tool`, `server ${info?.name} ${info?.version}`);
   const r = await client.callTool({ name: 'create_video', arguments: { templateId: '009', content: 'x' } });
   const msg = r.content?.[0]?.text || '';
-  check(r.isError === true && msg.includes('https://github.com/lumtekvn/lumreels#install') && msg.includes('LUMREELS_DIR') && msg.includes('install/unix/install.sh | bash') && msg.includes('LumReels-Setup.zip'), `${label}: tool trả isError kèm bộ cài một lệnh + link cài + LUMREELS_DIR`);
+  check(r.isError === true && msg.includes('https://github.com/lumtekvn/lumreels#install') && msg.includes('LUMREELS_DIR') && msg.includes('install/unix/install.sh | bash') && msg.includes('LumReels-Setup.zip'), `${label}: tool kembalikan isError kèm bộ pasang một lệnh + link pasang + LUMREELS_DIR`);
   let unknownErr = false;
   try { await client.callTool({ name: 'khong_co', arguments: {} }); } catch { unknownErr = true; }
-  check(unknownErr, `${label}: tool lạ trả lỗi JSON-RPC`);
+  check(unknownErr, `${label}: tool lạ kembalikan galat JSON-RPC`);
   await client.ping();
   await client.close();
   return { msg, stderr: stderr() };
 }
-const fb = await expectFallback('không có bản cài', process.execPath, [bin], noInstallEnv, inst);
-console.log('      --- lời báo cho người dùng ---\n' + fb.msg.split('\n').map((l) => '      ' + l).join('\n'));
+const fb = await expectFallback('tidak ada bản pasang', process.execPath, [bin], noInstallEnv, inst);
+console.log('      --- lời báo cho pengguna ---\n' + fb.msg.split('\n').map((l) => '      ' + l).join('\n'));
 const where = (() => { try { return execSync(`"${process.execPath}" "${bin}" --where`, { env: noInstallEnv, encoding: 'utf8' }); } catch (e) { return e.stdout; } })();
-check(where.includes('No usable LumReels install'), '--where báo không có bản cài');
+check(where.includes('No usable LumReels install'), '--where báo tidak ada bản pasang');
 
 // 4. MCPB
 const mcpbDir = path.join(tmp, 'mcpb');
@@ -135,7 +135,7 @@ await expectFallback('mcpb, LUMREELS_DIR để trống', process.execPath, [mcpb
 {
   const { client } = await connect(process.execPath, [mcpbBin], { ...process.env, LUMREELS_DIR: ROOT }, mcpbDir);
   const names = (await client.listTools()).tools.map((t) => t.name);
-  check(names.length === liveTools.length, `mcpb, có bản cài: ${names.length} tool`);
+  check(names.length === liveTools.length, `mcpb, có bản pasang: ${names.length} tool`);
   await client.close();
 }
 

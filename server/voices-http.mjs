@@ -1,11 +1,11 @@
-// REST cho "Giọng của tôi" (giọng nhân bản). server/server.mjs gọi handleVoiceRoute trước các route khác.
+// REST untuk "Suara saya" (suara kloning). server/server.mjs memanggil handleVoiceRoute sebelum route lain.
 //   GET    /api/voices/mine                 → {voices[], support{vieneu, whisper}, limits}
-//   POST   /api/voices/mine                 → multipart: name, consent=1, refText?, audio=<file> (wav/mp3/m4a/ogg/webm, 10 s – 3 phút, ≤ 30 MB)
-//                                             202 + giọng ở trạng thái "processing"; xong thì "ready" (có sample.wav)
+//   POST   /api/voices/mine                 → multipart: name, consent=1, refText?, audio=<file> (wav/mp3/m4a/ogg/webm, 10 s – 3 menit, ≤ 30 MB)
+//                                             202 + suara ở status "processing"; xong thì "ready" (có sample.wav)
 //   PATCH  /api/voices/mine/:id             → JSON {name?, refText?}
 //   DELETE /api/voices/mine/:id
-//   GET    /api/voices/mine/:id/sample.wav  (câu nghe thử) · /ref.wav (đoạn mẫu đã chọn)
-// Lệnh ghi chặn Origin lạ. Id chỉ nhận dạng vc-<8 hex> (không thành đường dẫn khác được).
+//   GET    /api/voices/mine/:id/sample.wav  (câu nghe thử) · /ref.wav (đoạn mẫu đã pilih)
+// Perintah tulis memblokir Origin asing. Id hanya menerima format vc-<8 hex>.
 import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
@@ -19,10 +19,10 @@ let uploading = false;
 
 export function initVoices() { markStaleClones(activeClones); }
 
-/** Trả true nếu đã xử lý route. */
+/** Kembalikan true jika route sudah ditangani. */
 export async function handleVoiceRoute(req, res, p, { send, readBody, serveFile, allowedHosts }) {
   if (p !== '/api/voices/mine' && !p.startsWith('/api/voices/mine/')) return false;
-  if (['POST', 'DELETE', 'PUT', 'PATCH'].includes(req.method) && !originOk(req, allowedHosts)) { sendAndClose(res, req, send, 403, { error: 'origin không hợp lệ' }); return true; }
+  if (['POST', 'DELETE', 'PUT', 'PATCH'].includes(req.method) && !originOk(req, allowedHosts)) { sendAndClose(res, req, send, 403, { error: 'origin tidak valid' }); return true; }
 
   if (p === '/api/voices/mine') {
     if (req.method === 'GET') {
@@ -36,27 +36,27 @@ export async function handleVoiceRoute(req, res, p, { send, readBody, serveFile,
   }
 
   const m = /^\/api\/voices\/mine\/([^/]*)(?:\/([^/]*))?$/.exec(p);
-  if (!m || !CLONE_ID_RE.test(m[1])) { send(res, 400, { error: 'id giọng không hợp lệ' }); return true; }
+  if (!m || !CLONE_ID_RE.test(m[1])) { send(res, 400, { error: 'id suara tidak valid' }); return true; }
   const id = m[1];
   if (m[2] !== undefined) {
-    if (!['sample.wav', 'ref.wav'].includes(m[2]) || !['GET', 'HEAD'].includes(req.method)) { send(res, 404, { error: 'không thấy file' }); return true; }
-    if (!readClone(id)) { send(res, 404, { error: 'không thấy giọng' }); return true; }
+    if (!['sample.wav', 'ref.wav'].includes(m[2]) || !['GET', 'HEAD'].includes(req.method)) { send(res, 404, { error: 'file tidak ditemukan' }); return true; }
+    if (!readClone(id)) { send(res, 404, { error: 'suara tidak ditemukan' }); return true; }
     serveFile(req, res, cloneDir(id), m[2]);
     return true;
   }
   try {
     if (req.method === 'GET') {
       const v = cloneView(readClone(id));
-      send(res, v ? 200 : 404, v || { error: 'không thấy giọng' });
+      send(res, v ? 200 : 404, v || { error: 'suara tidak ditemukan' });
     } else if (req.method === 'PATCH') {
       const body = await readBody(req, 8 * 1024);
-      if (!readClone(id)) throw httpErr(404, 'không thấy giọng');
-      if (body.name === undefined && body.refText === undefined) throw httpErr(400, 'cần name hoặc refText');
+      if (!readClone(id)) throw httpErr(404, 'suara tidak ditemukan');
+      if (body.name === undefined && body.refText === undefined) throw httpErr(400, 'perlu name atau refText');
       if (body.name !== undefined) renameClone(id, body.name);
       if (body.refText !== undefined) setRefText(id, body.refText);
       send(res, 200, cloneView(readClone(id)));
     } else if (req.method === 'DELETE') {
-      if (activeClones.has(id)) throw httpErr(409, 'giọng đang xử lý, chờ xong rồi xoá');
+      if (activeClones.has(id)) throw httpErr(409, 'suara sedang diproses, tunggu selesalah sebelum menghapus');
       deleteClone(id);
       send(res, 200, { ok: true, id });
     } else send(res, 405, { error: 'method' });
@@ -68,32 +68,32 @@ export async function handleVoiceRoute(req, res, p, { send, readBody, serveFile,
 
 async function createFromUpload(req, res, send) {
   const ct = String(req.headers['content-type'] || '');
-  if (!/^multipart\/form-data/i.test(ct)) { sendAndClose(res, req, send, 415, { error: 'cần multipart/form-data (trường audio + name + consent)' }); return; }
+  if (!/^multipart\/form-data/i.test(ct)) { sendAndClose(res, req, send, 415, { error: 'perlu multipart/form-data (field audio + name + consent)' }); return; }
   const len = Number(req.headers['content-length']);
   const maxBody = CLONE_LIMITS.maxBytes + 256 * 1024;
-  if (!Number.isFinite(len) || len <= 0) { sendAndClose(res, req, send, 411, { error: 'cần Content-Length (trình duyệt tự gửi)' }); return; }
-  if (len > maxBody) { sendAndClose(res, req, send, 413, { error: 'File quá lớn (tối đa 30 MB)' }); return; }
-  if (!cloneSupport().vieneu) { sendAndClose(res, req, send, 503, { error: 'Máy chưa có VieNeu-TTS (pip install vieneu) nên chưa nhân bản giọng được' }); return; }
-  if (uploading) { sendAndClose(res, req, send, 429, { error: 'Đang nhận 1 giọng khác, chờ xong rồi gửi tiếp' }); return; }
+  if (!Number.isFinite(len) || len <= 0) { sendAndClose(res, req, send, 411, { error: 'perlu Content-Length (dikirim otomatis oleh browser)' }); return; }
+  if (len > maxBody) { sendAndClose(res, req, send, 413, { error: 'File terlalu besar (maksimal 30 MB)' }); return; }
+  if (!cloneSupport().vieneu) { sendAndClose(res, req, send, 503, { error: 'Máy belum ada VieNeu-TTS (pip install vieneu) nên chưa nhân bản suara được' }); return; }
+  if (uploading) { sendAndClose(res, req, send, 429, { error: 'Sedang menerima suara lain, tunggu selesalah lalu kirim lagi' }); return; }
   uploading = true;
   const tmp = path.join(VOICES_DIR, '_upload-' + crypto.randomBytes(4).toString('hex'));
   try {
     fs.mkdirSync(tmp, { recursive: true });
     const { fields, files } = await parseMultipart(req, {
       maxBytes: maxBody,
-      tooBig: 'File quá lớn (tối đa 30 MB)',
+      tooBig: 'File terlalu besar (maksimal 30 MB)',
       fileTarget: (field, filename, early) => {
         if (field !== 'audio') return null;
-        // trường chữ gửi trước file → kiểm luôn, khỏi nhận cả file mới báo lỗi
+        // field teks dikirim sebelum file → periksa langsung agar tidak menerima seluruh file sebelum gagal
         if (early.name !== undefined) cleanName(early.name);
-        if (early.consent !== undefined && !CONSENT_OK(early.consent)) throw httpErr(400, 'Cần tick xác nhận: đây là giọng của bạn, hoặc bạn được người đó cho phép dùng');
+        if (early.consent !== undefined && !CONSENT_OK(early.consent)) throw httpErr(400, 'Cần tick konfirmasi: đây là suara của bạn, hoặc bạn được người đó cho phép pakai');
         const ext = path.extname(filename).toLowerCase();
-        if (!CLONE_EXT.has(ext)) throw httpErr(415, `Định dạng ${ext || '?'} chưa hỗ trợ (wav, mp3, m4a, ogg, webm)`);
+        if (!CLONE_EXT.has(ext)) throw httpErr(415, `Format ${ext || '?'} belum didukung (wav, mp3, m4a, ogg, webm)`);
         return path.join(tmp, 'upload' + ext);
       },
     });
-    if (!files.audio?.size) throw httpErr(400, 'Thiếu file âm thanh');
-    if (files.audio.size > CLONE_LIMITS.maxBytes) throw httpErr(413, 'File quá lớn (tối đa 30 MB)');
+    if (!files.audio?.size) throw httpErr(400, 'File audio tidak ada');
+    if (files.audio.size > CLONE_LIMITS.maxBytes) throw httpErr(413, 'File terlalu besar (maksimal 30 MB)');
     const meta = await prepareClone({ src: files.audio.path, filename: files.audio.filename, name: fields.name, consent: fields.consent, refText: fields.refText });
     uploading = false;
     finishClone(meta.id, { log: (l) => console.log('[voice] ' + l) }).catch((e) => console.error('[voice]', meta.id, e.message));

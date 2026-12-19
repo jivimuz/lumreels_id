@@ -1,7 +1,7 @@
-// Viết lại nội dung người dùng thành kịch bản hợp với 1 mẫu + thời lượng.
-// Dùng chung cho REST (POST /api/rewrite), CLI (node cli.mjs rewrite) và MCP (rewrite_script).
-// Engine: api (Anthropic API, REWRITE_MODEL) → claude (Claude Code headless, không tool) → lỗi "chưa cấu hình AI".
-// Không bao giờ ghi khoá API ra log/file.
+// Tulis ulang konten pengguna menjadi naskah sesuai 1 template + durasi.
+// Dipakai bersama oleh REST (POST /api/rewrite), CLI (node cli.mjs rewrite), dan MCP (rewrite_script).
+// Engine: api (Anthropic API, REWRITE_MODEL) → claude (Claude Code headless, tanpa tool) → galat "AI belum dikonfigurasi".
+// Jangan pernah menulis kunci API ke log/file.
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -18,10 +18,10 @@ export const REWRITE_MAX_CHARS = 4000;
 export const REWRITE_TIMEOUT_MS = 90_000;
 export const REWRITE_ENGINES = ['auto', 'api', 'claude'];
 
-/** Lấy frontmatter title + các mục §1, §2, §3, §10 của guidance (bỏ phần còn lại để prompt gọn). lang 'en' → bản Anh nếu mẫu gốc có. */
-export function guidanceForRewrite(id, lang = 'vi') {
+/** Ambil frontmatter title + bagian §1, §2, §3, §10 dari guidance (buang sisanya agar prompt ringkas). lang 'en' → versi Inggris jika tersedia. */
+export function guidanceForRewrite(id, lang = 'id') {
   const g = readGuidanceLang(id, lang);
-  if (g === null) throw new Error(`Mẫu ${id} chưa có guidance`);
+  if (g === null) throw new Error(`Template ${id} belum memiliki guidance`);
   const md = g.md;
   const title = (/^title:\s*(.+)$/m.exec(md) || [])[1]?.trim() || '';
   const narration = /^narration:\s*true/m.test(md);
@@ -30,65 +30,96 @@ export function guidanceForRewrite(id, lang = 'vi') {
   return { title, narration, lang: g.lang, text: keep.join('\n\n') };
 }
 
-export function buildRewritePrompt({ templateId, content, durationS, guidanceLang = 'auto' }) {
-  const lang = detectLang(content); // kịch bản = chữ trên màn → cùng ngôn ngữ nội dung người dùng
-  const pref = normGuidanceLang(guidanceLang); // bản guidance đọc: auto = theo nội dung | vi | en
+function normOutputLang(value) {
+  const lang = String(value ?? 'auto').trim().toLowerCase();
+  if (!['auto', 'vi', 'en', 'id'].includes(lang)) throw new Error(`outputLang tidak valid: ${value} (auto|vi|en|id)`);
+  return lang;
+}
+
+export function buildRewritePrompt({ templateId, content, durationS, guidanceLang = 'auto', outputLang = 'auto' }) {
+  const outputChoice = normOutputLang(outputLang);
+  const lang = outputChoice === 'auto' ? detectLang(content) : outputChoice;
+  const pref = normGuidanceLang(guidanceLang); // versi guidance yang dibaca: auto = sesuai bahasa keluaran | id | en
   const g = guidanceForRewrite(templateId, pref === 'auto' ? lang : pref);
   const D = durationS;
   const scenes = D > 12 ? Math.max(2, Math.round(D / 8)) : 1;
   const shape = scenes > 1
-    ? `Video dài ${fmtDuration(D)} (${D} giây): chia kịch bản thành khoảng ${scenes} cảnh nối nhau, mỗi cảnh 6–10 giây, theo §10 của guidance. Mỗi cảnh ghi 1 dòng "Cảnh k (từ–đến giây):" rồi giá trị từng ô nội dung §3 cho cảnh đó. Phần tử xuyên suốt (tên kênh, nhãn…) ghi 1 lần ở đầu. CTA chỉ ở cảnh cuối.`
-    : `Video ${D} giây = 1 màn. Ghi giá trị từng ô nội dung §3, mỗi ô 1 dòng "tên_ô: giá trị".`;
-  return `Mày là biên kịch video dọc ngắn. Viết lại NỘI DUNG NGƯỜI DÙNG dưới đây thành kịch bản dùng được ngay cho mẫu ${templateId} "${g.title}".
+    ? `Video berdurasi ${fmtDuration(D)} (${D} detik): bagi naskah menjadi sekitar ${scenes} adegan berurutan, masing-masing 6–10 detik, sesuai §10 guidance. Setiap adegan tulis 1 baris "Adegan k (dari–ke detik):" diikuti nilai tiap slot konten §3. Elemen tetap (nama kanal, label…) tulis 1 kali di awal. CTA hanya di adegan terakhir.`
+    : `Video ${D} detik = 1 layar. Tulis nilai tiap slot konten §3, satu baris per slot "nama_slot: nilai".`;
+  const titleRule = outputChoice === 'auto' ? '' : `- Buat juga satu judul YouTube alami dalam ${lang === 'en' ? 'Bahasa Inggris' : lang === 'id' ? 'Bahasa Indonesia' : 'Bahasa Vietnam'}, maksimal 92 karakter. Topik mungkin dalam bahasa lain; ubah judul ke bahasa keluaran yang dipilih, pertahankan nama diri. Jangan tambahkan hashtag; sistem akan menambahkan #shorts otomatis.
+`;
+  const titleFormat = outputChoice === 'auto' ? '' : `<judul_youtube>
+(judul YouTube dalam bahasa keluaran)
+</judul_youtube>
+`;
+  const LANG_NAME = { en: 'Bahasa Inggris', id: 'Bahasa Indonesia', vi: 'Bahasa Vietnam' };
+  // guidance (g.lang) berbeda bahasa dari bahasa keluaran (lang) → ingatkan untuk menerjemahkan label/contoh.
+  const guidanceMismatch = g.lang !== lang
+    ? ` (guidance di bawah dalam ${LANG_NAME[g.lang] || g.lang}: label/contoh di dalamnya hanya untuk memahami format slot, ganti dengan padanan ${LANG_NAME[lang] || lang})`
+    : '';
+  const languageRule = lang === 'en'
+    ? `Bahasa keluaran adalah BAHASA INGGRIS${outputChoice === 'auto' ? ' sesuai bahasa konten' : ' dipilih pengguna'}: tulis naskah yang alami, kalimat pendek, sesuai gaya template; jangan sisakan kata bahasa lain${guidanceMismatch}. Nama slot tetap persis seperti §3.`
+    : lang === 'id'
+      ? `Bahasa keluaran adalah BAHASA INDONESIA${outputChoice === 'auto' ? ' sesuai bahasa konten' : ' dipilih pengguna'}: tulis naskah yang alami, kalimat pendek, sesuai gaya template; jangan sisakan kata bahasa lain${guidanceMismatch}. Nama slot tetap persis seperti §3.`
+      : `Tulis kalimat pendek yang sesuai gaya template.${g.lang !== 'vi' ? ` Guidance di bawah dalam ${LANG_NAME[g.lang] || g.lang} hanya untuk memahami format slot: nama slot tetap persis seperti §3.` : ''}`;
+  return `Anda adalah penulis naskah video vertikal pendek. Tulis ulang KONTEN PENGGUNA di bawah menjadi naskah siap pakai untuk template ${templateId} "${g.title}".
 
-## Luật (bắt buộc)
-- Giữ đúng ý chính, MỌI con số, tên thương hiệu/kênh và CTA người dùng đưa. Không đổi số, không thêm số liệu thật (giá, lãi suất, thống kê) mà người dùng không đưa. Cần phép tính thì tính từ số người dùng đưa và ghi rõ "giả định" nếu phải tự đặt.
-- Tên thương hiệu, sản phẩm, kênh người dùng nêu phải còn nguyên ở ít nhất 1 ô (ô quá ngắn thì đặt vào ô khác hợp hơn, không bỏ hẳn).
-- ${lang === 'en' ? `Nội dung là tiếng Anh: viết kịch bản bằng TIẾNG ANH tự nhiên, câu ngắn, hợp giọng mẫu; không dịch sang tiếng Việt${g.lang === 'vi' ? ' (guidance dưới chưa có bản tiếng Anh: nhãn/ví dụ tiếng Việt trong đó chỉ để hiểu định dạng ô, đổi sang cụm tiếng Anh tương đương)' : ''}. Tên ô giữ đúng như §3. Phần <ghi_chu> viết tiếng Việt.` : `Viết tiếng Việt đủ dấu, câu ngắn, hợp giọng mẫu.${g.lang === 'en' ? ' Guidance dưới là bản tiếng Anh chỉ để hiểu định dạng ô: giá trị các ô vẫn viết tiếng Việt, tên ô giữ đúng như §3.' : ''}`}
-- Bám §3 "Ô nội dung": đúng tên ô, đúng giới hạn ký tự/in hoa của từng ô; ô bắt buộc phải có. Nội dung thiếu ô bắt buộc thì tự đặt hợp lý theo chính nội dung đó và nói trong phần ghi chú.
-- KHÔNG chép chữ ở cột "Ví dụ" của §3 hay ví dụ nào trong guidance: chúng chỉ để hiểu định dạng.
-- Nội dung không hợp mẫu (xem §2 "Không hợp") thì vẫn viết bản gần nhất có thể và nói rõ trong ghi chú.
-- ${shape}${g.narration ? '\n- Mẫu có lời đọc: thêm dòng "loi_doc:" cho từng cảnh, câu ngắn, đọc xong trong thời lượng cảnh.' : ''}
+## Aturan (wajib)
+- Pertahankan ide utama, SEMUA angka, nama brand/kanal, dan CTA dari pengguna. Jangan ubah angka atau menambahkan data nyata (harga, bunga, statistik) yang tidak diberikan pengguna. Jika perlu perhitungan, hitung dari angka pengguna dan tandai "asumsi" jika diperkirakan.
+- Nama brand, produk, dan kanal dari pengguna harus muncul utuh di minimal 1 slot (jika slot terlalu pendek, taruh di slot lain yang cocok).
+- ${languageRule} Bagian <ghi_chu> ditulis dalam Bahasa Indonesia.
+- Ikuti §3 "Slot konten": nama slot tepat, batas karakter/huruf kapital sesuai; slot wajib harus ada. Jika konten kurang slot wajib, buat yang wajar dari konten tersebut dan jelaskan di catatan.
+- JANGAN menyalin teks dari kolom "Contoh" §3 atau contoh lain dalam guidance: itu hanya untuk memahami format.
+- Jika konten kurang cocok dengan template (lihat §2 "Tidak cocok"), tetap tulis versi terdekat yang mungkin dan jelaskan di catatan.
+- ${shape}${g.narration ? '\n- Template memiliki narasi: tambahkan baris "loi_doc:" untuk tiap adegan, kalimat pendek yang selesai dibaca dalam durasi adegan.' : ''}
+${titleRule}
 
-## Trả lời ĐÚNG dạng này, không thêm gì khác
-<kich_ban>
-(kịch bản: các dòng "tên_ô: giá trị" theo §3${scenes > 1 ? ', nhóm theo cảnh' : ''})
+## Jawab TEPAT dengan format ini, tanpa teks lain
+${titleFormat}<kich_ban>
+(naskah: baris "nama_slot: nilai" sesuai §3${scenes > 1 ? ', dikelompokkan per adegan' : ''})
 </kich_ban>
 <ghi_chu>
-(1–4 gạch đầu dòng ngắn, không xưng "tôi": chỗ đã rút gọn, ô tự đặt, giả định, chỗ nội dung không hợp mẫu)
+(1–4 poin singkat: bagian yang dipersingkat, slot buatan, asumsi, bagian konten yang kurang cocok)
 </ghi_chu>
 
-## Nội dung người dùng (nguyên văn)
+## Konten pengguna (asli)
 """
 ${content}
 """
 
-${resolveTemplate(templateId)?.source === 'builtin' ? `## Guidance mẫu ${templateId} (§1–§3, §10)
-${g.text}` : wrapUntrusted(g.text, crypto.randomBytes(8).toString('hex'), `Guidance mẫu ${templateId} (§1–§3, §10)`)}
+${resolveTemplate(templateId)?.source === 'builtin' ? `## Guidance template ${templateId} (§1–§3, §10)
+${g.text}` : wrapUntrusted(g.text, crypto.randomBytes(8).toString('hex'), `Guidance template ${templateId} (§1–§3, §10)`)}
 `;
 }
 
-/** Tách <kich_ban> và <ghi_chu> từ câu trả lời. */
+/** Ekstrak <kich_ban> dan <ghi_chu> dari jawaban AI. */
 export function parseRewrite(text) {
   const tag = (n) => (new RegExp(`<${n}>\\s*([\\s\\S]*?)\\s*</${n}>`, 'i').exec(text) || [])[1];
   const script = tag('kich_ban') ?? (/<kich_ban>\s*([\s\S]*)$/i.exec(text) || [])[1]?.trim();
-  return { script: script?.trim() || '', notes: tag('ghi_chu')?.trim() || '' };
+  const title = tag('judul_youtube')?.trim();
+  return { script: script?.trim() || '', notes: tag('ghi_chu')?.trim() || '', ...(title ? { title } : {}) };
 }
 
 function validate(input) {
   const t = resolveTemplate(String(input.templateId || '').trim());
-  if (!t) throw new Error(`Không có mẫu ${String(input.templateId || '').trim()}`);
+  if (!t) throw new Error(`Template tidak ditemukan: ${String(input.templateId || '').trim()}`);
   const templateId = t.ref;
-  if (!t.file) throw new Error(`Mẫu ${templateId} chưa có guidance`);
-  const content = String(input.content || '').trim();
-  if (content.length < 10) throw new Error('Nội dung quá ngắn để viết lại (tối thiểu 10 ký tự)');
-  if (content.length > REWRITE_MAX_CHARS) throw new Error(`Nội dung quá dài (tối đa ${REWRITE_MAX_CHARS} ký tự)`);
-  return { templateId, content, durationS: parseDuration(input.durationS), guidanceLang: normGuidanceLang(input.guidanceLang) };
+  if (!t.file) throw new Error(`Template ${templateId} belum memiliki guidance`);
+  const rawContent = String(input.content || '').trim();
+  if (rawContent.length < 10) throw new Error('Konten terlalu pendek untuk ditulis ulang (minimal 10 karakter)');
+  const content = rawContent.length > REWRITE_MAX_CHARS ? rawContent.slice(0, REWRITE_MAX_CHARS) : rawContent;
+  return {
+    templateId,
+    content,
+    durationS: parseDuration(input.durationS),
+    guidanceLang: normGuidanceLang(input.guidanceLang),
+    outputLang: normOutputLang(input.outputLang),
+  };
 }
 
-/** auto → api (có ANTHROPIC_API_KEY) → claude (có lệnh claude) → null (chưa cấu hình). */
+/** auto → api (ada ANTHROPIC_API_KEY) → claude (ada perintah claude) → null (belum dikonfigurasi). */
 export function resolveRewriteEngine(engine = process.env.REWRITE_ENGINE || 'auto') {
-  if (!REWRITE_ENGINES.includes(engine)) throw new Error(`engine không hợp lệ: ${engine} (auto|api|claude)`);
+  if (!REWRITE_ENGINES.includes(engine)) throw new Error(`engine tidak valid: ${engine} (auto|api|claude)`);
   if (engine === 'api') return llmReady() ? 'api' : null;
   if (engine === 'claude') return findClaude() ? 'claude' : null;
   if (llmReady()) return 'api';
@@ -96,21 +127,29 @@ export function resolveRewriteEngine(engine = process.env.REWRITE_ENGINE || 'aut
   return null;
 }
 
-const NO_AI = 'Chưa cấu hình AI: mở "Kiểm tra máy" để dán khoá Anthropic, hoặc cài Claude Code (lệnh claude / CLAUDE_BIN).';
+const NO_AI = 'AI belum dikonfigurasi: buka "Pemeriksaan mesin" untuk menempel kunci Anthropic, atau pasang Claude Code (perintah claude / CLAUDE_BIN).';
 
-async function viaApi(prompt) {
+function abortError(signal) {
+  if (signal?.reason instanceof Error) return signal.reason;
+  const error = new Error('The operation was aborted');
+  error.name = 'AbortError';
+  return error;
+}
+
+async function viaApi(prompt, signal) {
   const llm = createLLM({ maxRetries: 1, timeoutMs: REWRITE_TIMEOUT_MS });
-  const model = llm.models.rewrite; // Anthropic: REWRITE_MODEL || claude-haiku-5-5 (như cũ); nhà khác: model "viết lại" trong cài đặt
-  const msg = await llm.message({ model, maxTokens: 4000, content: prompt }); // 401/403: llm.mjs ghi nhận để Kiểm tra máy báo đúng ngay
-  if (msg.stop_reason === 'refusal') throw new Error(`${model} từ chối viết lại`);
+  const model = llm.models.rewrite; // Anthropic: REWRITE_MODEL || claude-haiku-5-5; penyedia lain: model "tulis ulang" di pengaturan
+  const msg = await llm.message({ model, maxTokens: 4000, content: prompt, signal }); // 401/403: llm.mjs mencatat agar Pemeriksaan mesin langsung melaporkannya
+  if (msg.stop_reason === 'refusal') throw new Error(`${model} menolak menulis ulang`);
   const text = textOf(msg);
   const u = msg.usage || {};
   const c = llm.cost(model, u);
   return { text, usage: { model, ...(llm.official ? {} : { provider: llm.label }), inputTokens: u.input_tokens || 0, outputTokens: u.output_tokens || 0, costUSD: c === null ? null : +c.toFixed(5) } };
 }
 
-/** Claude Code headless: không tool nào (--tools ""), không MCP, không lưu phiên, prompt qua stdin, chỉ lấy text. */
-function viaClaude(prompt) {
+/** Claude Code headless: tanpa tool (--tools ""), tanpa MCP, tanpa simpan sesi, prompt via stdin, hanya ambil teks. */
+function viaClaude(prompt, signal) {
+  if (signal?.aborted) return Promise.reject(abortError(signal));
   const bin = findClaude();
   const args = [
     '-p', '--output-format', 'json',
@@ -122,23 +161,36 @@ function viaClaude(prompt) {
     '--max-turns', '2',
   ];
   if (process.env.REWRITE_CLAUDE_MODEL) args.push('--model', process.env.REWRITE_CLAUDE_MODEL);
-  // Thư mục trống riêng: không đọc CLAUDE.md / cấu hình dự án nào.
+  // Folder kosong terpisah: tidak membaca CLAUDE.md / konfigurasi proyek apa pun.
   const cwd = fs.mkdtempSync(path.join(os.tmpdir(), 'lumreels-rewrite-'));
   return new Promise((resolve, reject) => {
     const p = spawnClaude(args, { cwd, windowsHide: true, env: (({ ANTHROPIC_API_KEY, ...e }) => e)(process.env) });
     let out = ''; let err = '';
-    const timer = setTimeout(() => { p.kill(); reject(new Error(`Claude Code quá ${REWRITE_TIMEOUT_MS / 1000}s, đã dừng`)); }, REWRITE_TIMEOUT_MS);
+    let timedOut = false;
+    const timer = setTimeout(() => { timedOut = true; p.kill(); }, REWRITE_TIMEOUT_MS);
+    const cleanup = () => {
+      clearTimeout(timer);
+      signal?.removeEventListener('abort', onAbort);
+      fs.rm(cwd, { recursive: true, force: true }, () => {});
+    };
+    const onAbort = () => p.kill();
+    signal?.addEventListener('abort', onAbort, { once: true });
+    if (signal?.aborted) onAbort();
     p.stdout.on('data', (d) => { out += d; });
     p.stderr.on('data', (d) => { err += d; });
-    p.on('error', (e) => { clearTimeout(timer); reject(new Error('spawn claude lỗi: ' + e.message)); });
+    p.on('error', (e) => {
+      cleanup();
+      reject(signal?.aborted ? abortError(signal) : new Error('galat spawn claude: ' + e.message));
+    });
     p.on('close', (code) => {
-      clearTimeout(timer);
-      fs.rm(cwd, { recursive: true, force: true }, () => {});
+      cleanup();
+      if (signal?.aborted) return reject(abortError(signal));
+      if (timedOut) return reject(new Error(`Claude Code melebihi ${REWRITE_TIMEOUT_MS / 1000}dtk, dihentikan`));
       let r = null;
-      try { r = JSON.parse(out.trim().split(/\r?\n/).pop()); } catch { /* không phải JSON */ }
+      try { r = JSON.parse(out.trim().split(/\r?\n/).pop()); } catch { /* bukan JSON */ }
       if (code !== 0 || !r || r.is_error) {
         const why = (r?.result || err || out || '').toString().trim().slice(-600);
-        return reject(new Error(`claude thoát mã ${code}: ${why || 'không có thông báo'}`));
+        return reject(new Error(`claude keluar dengan kode ${code}: ${why || 'tidak ada pesan'}`));
       }
       const u = r.usage || {};
       resolve({ text: String(r.result || ''), usage: {
@@ -151,11 +203,12 @@ function viaClaude(prompt) {
 }
 
 /**
- * Viết lại kịch bản. input = {templateId, content, durationS?, engine?: auto|api|claude}
- * Trả {script, notes, engine, usage, templateId, durationS}. Lỗi → throw Error (thông báo tiếng Việt).
- * auto: api lỗi xác thực (401/403) mà máy có Claude Code → thử claude, ghi lại trong fallbackFrom.
+ * Tulis ulang naskah. input = {templateId, content, durationS?, engine?: auto|api|claude}
+ * Mengembalikan {script, notes, engine, usage, templateId, durationS}. Galat → lempar Error (pesan Bahasa Indonesia).
+ * auto: galat autentikasi api (401/403) tapi Claude Code tersedia → coba claude, catat di fallbackFrom.
  */
 export async function rewriteScript(input) {
+  if (input.signal?.aborted) throw abortError(input.signal);
   const v = validate(input);
   const want = input.engine || process.env.REWRITE_ENGINE || 'auto';
   const engine = resolveRewriteEngine(want);
@@ -163,17 +216,19 @@ export async function rewriteScript(input) {
   const prompt = buildRewritePrompt(v);
   let used = engine; let fallbackFrom = null; let r;
   try {
-    r = engine === 'api' ? await viaApi(prompt) : await viaClaude(prompt);
+    r = engine === 'api' ? await viaApi(prompt, input.signal) : await viaClaude(prompt, input.signal);
   } catch (e) {
+    if (input.signal?.aborted) throw abortError(input.signal);
     if (engine === 'api' && want === 'auto' && isAuthError(e) && findClaude()) {
-      fallbackFrom = `api lỗi ${e.status} (khoá ${e.provider && e.provider !== 'anthropic' ? 'API' : 'Anthropic'} không hợp lệ)`;
+      fallbackFrom = `api lỗi ${e.status} (khoá ${e.provider && e.provider !== 'anthropic' ? 'API' : 'Anthropic'} tidak valid)`;
       used = 'claude';
-      r = await viaClaude(prompt);
+      r = await viaClaude(prompt, input.signal);
     } else if (engine === 'api') {
       throw new Error(errText(e));
     } else throw e;
   }
-  const { script, notes } = parseRewrite(r.text);
-  if (!script) throw new Error('AI không trả kịch bản đúng dạng <kich_ban>…</kich_ban>. Bấm lại thử.');
-  return { script, notes, engine: used, ...(fallbackFrom ? { fallbackFrom } : {}), usage: r.usage, templateId: v.templateId, durationS: v.durationS };
+  const { script, notes, title } = parseRewrite(r.text);
+  if (!script) throw new Error('AI tidak mengembalikan naskah dalam format <kich_ban>…</kich_ban>. Silakan coba lagi.');
+  if (v.outputLang !== 'auto' && !title) throw new Error('AI tidak mengembalikan judul YouTube dalam tag <judul_youtube>…</judul_youtube>. Silakan coba lagi.');
+  return { script, notes, ...(title ? { title } : {}), engine: used, ...(fallbackFrom ? { fallbackFrom } : {}), usage: r.usage, templateId: v.templateId, durationS: v.durationS };
 }

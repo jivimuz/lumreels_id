@@ -1,6 +1,6 @@
 // Tab "Dựng từ mẫu": nút "Sửa tiếp trong Studio" trên thẻ video đã dựng xong → POST /api/edits/from-reel {job}
-// (edit/reel.mjs: giữ nguyên, tách track giọng/nhạc nếu reel còn tiếng riêng) rồi mở thẳng Studio #/edit/<id>.
-// Studio có link "↩ Reel" (#reel/<id>) quay về đúng thẻ video đó.
+// (edit/reel.mjs: pertahankan, tách track suara/musik nếu reel còn tiếng riêng) rồi buka thẳng Studio #/edit/<id>.
+// Studio có link "↩ Reel" (#reel/<id>) quay về benar thẻ video đó.
 import { $, t, I, postJSON } from './util.js';
 
 document.addEventListener('click', async (e) => {

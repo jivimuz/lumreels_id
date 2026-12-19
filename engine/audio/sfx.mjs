@@ -1,4 +1,4 @@
-// Tiếng động tự tổng hợp (DSP thuần JS, không file tải về) → WAV 48 kHz stereo, đỉnh −1 dBFS (tiếng quá chói hạ thêm theo lvl).
+// Tiếng động tự total hợp (DSP thuần JS, không file unduh) → WAV 48 kHz stereo, đỉnh −1 dBFS (tiếng quá chói hạ tambah theo lvl).
 //   node engine/audio/sfx.mjs <tên> [-o file.wav]     node engine/audio/sfx.mjs --list
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -15,7 +15,7 @@ const withVerb = (dry, opt, wet = 0.25) => {
   for (let i = 0; i < L.length; i++) { const d = i < dry.length ? dry[i] : 0; L[i] = d + rl[i] * wet; R[i] = d + rr[i] * wet; }
   return [L, R];
 };
-/** Tiếng gõ 1 phím: nhiễu dải 2–5 kHz rất ngắn + thân trầm. */
+/** Tiếng gõ 1 phím: nhiễu dải 2–5 kHz rất pendek + thân trầm. */
 const keyClick = (r, bright = 3500) => sum(0.06, [
   [mul(filt(noise(0.03, r), 'bp', bright, 1.2), exp(0.004))],
   [osc(0.05, (t) => 220 - 900 * t, { amp: exp(0.008) }), 0, 0.5],
@@ -32,11 +32,11 @@ const DEFS = {
     const d = 0.55, n = filt(noise(d, r), 'bp', (t) => 350 * Math.pow(9, Math.sin(Math.PI * Math.min(1, t / d)) ** 1.5), 1.1);
     return pan(mul(n, envBell(d, 0.55, 1.6)), (t) => -0.7 + 1.4 * (t / d));
   } },
-  swoosh: { desc: 'lướt nhanh, sáng (0,3s)', f: (r) => {
+  swoosh: { desc: 'lướt cepat, sáng (0,3s)', f: (r) => {
     const d = 0.3, n = filt(noise(d, r), 'bp', sweep(1200, 6000, d, 0.7), 1.4);
     return pan(mul(n, envBell(d, 0.4, 1.5)), (t) => 0.6 - 1.2 * (t / d));
   } },
-  swipe: { desc: 'quẹt màn hình (0,18s)', f: (r) => mul(filt(noise(0.18, r), 'hp', sweep(800, 5000, 0.18)), envBell(0.18, 0.3, 1)) },
+  swipe: { desc: 'quẹt layar (0,18s)', f: (r) => mul(filt(noise(0.18, r), 'hp', sweep(800, 5000, 0.18)), envBell(0.18, 0.3, 1)) },
   pop: { desc: 'pốp bong bóng chat (0,12s)', f: (r) => sum(0.14, [
     [osc(0.14, sweep(1100, 320, 0.05), { amp: envAD(0.001, 0.035) })],
     [mul(filt(noise(0.01, r), 'hp', 3000), exp(0.002)), 0, 0.3],
@@ -46,7 +46,7 @@ const DEFS = {
     [osc(0.25, sweep(600, 2000, 0.04, 0.5), { amp: (t) => Math.min(1, t / 0.002) * Math.exp(-t / 0.03) })],
     [osc(0.25, sweep(1500, 1700, 0.2), { amp: (t) => (t < 0.04 ? 0 : 0.35 * Math.exp(-(t - 0.04) / 0.05)) })],
   ]) },
-  click: { desc: 'nút bấm UI (0,05s)', f: (r) => sum(0.05, [
+  click: { desc: 'nút klik UI (0,05s)', f: (r) => sum(0.05, [
     [mul(filt(noise(0.006, r), 'hp', 2500), exp(0.0015))],
     [osc(0.03, 1800, { amp: exp(0.004) }), 0, 0.6],
   ]) },
@@ -68,7 +68,7 @@ const DEFS = {
     [osc(0.08, midiHz(83), { wave: 'soft', amp: () => 0.8 })],
     [osc(0.42, midiHz(88), { wave: 'soft', amp: (t) => 0.8 * Math.exp(-t / 0.12) }), 0.075],
   ]) },
-  notification: { desc: 'thông báo 2 nốt êm (0,5s)', f: () => sum(0.55, [
+  notification: { desc: 'pemberitahuan 2 nốt êm (0,5s)', f: () => sum(0.55, [
     [osc(0.3, midiHz(81), { amp: envAD(0.006, 0.08) })], [osc(0.3, midiHz(93), { amp: envAD(0.006, 0.05) }), 0, 0.15],
     [osc(0.4, midiHz(88), { amp: envAD(0.006, 0.12) }), 0.13], [osc(0.4, midiHz(100), { amp: envAD(0.006, 0.06) }), 0.13, 0.15],
   ]) },
@@ -76,11 +76,11 @@ const DEFS = {
     const notes = [72, 76, 79, 84].map((m, i) => [osc(0.6, midiHz(m), { wave: 'tri', amp: envAD(0.004, i === 3 ? 0.25 : 0.1) }), i * 0.07, 0.6]);
     return withVerb(sum(0.9, notes), { room: 0.75, tail: 0.5 }, 0.2);
   } },
-  error: { desc: 'báo lỗi 2 nốt trầm rè (0,4s)', lvl: -6, f: () => {
+  error: { desc: 'báo galat 2 nốt trầm rè (0,4s)', lvl: -6, f: () => {
     const tone = (m) => filt(osc(0.16, midiHz(m), { wave: 'square', amp: envADSR(0.005, 0.03, 0.7, 0.03, 0.12) }), 'lp', 1600);
     return sum(0.4, [[tone(57)], [tone(54), 0.18]]);
   } },
-  riser: { desc: 'dâng căng 1,5s (đặt trước mốc chốt 1,5s)', f: (r) => {
+  riser: { desc: 'dâng căng 1,5s (atur trước mốc chốt 1,5s)', f: (r) => {
     const d = 1.5, up = (t) => Math.pow(t / d, 2.2);
     return sum(d, [
       [filt(noise(d, r, up), 'bp', sweep(400, 7000, d, 1.3), 1.5)],
@@ -96,19 +96,19 @@ const DEFS = {
     ]);
     return withVerb(softclip(body, 1.8), { room: 0.86, damp: 0.6, tail: 1.2 }, 0.25);
   } },
-  boom: { desc: '= impact, dài và trầm hơn (2,2s)', f: (r) => {
+  boom: { desc: '= impact, panjang và trầm hơn (2,2s)', f: (r) => {
     const body = sum(2.2, [[osc(2.2, sweep(70, 28, 0.9), { amp: envAD(0.005, 0.7) })], [filt(noise(0.8, r, exp(0.15)), 'lp', 500), 0, 0.9]]);
     return withVerb(softclip(body, 2.2), { room: 0.88, damp: 0.7, tail: 1.4 }, 0.3);
   } },
-  thud: { desc: 'rơi đặt vật nặng (0,3s)', f: (r) => sum(0.3, [
+  thud: { desc: 'rơi atur vật nặng (0,3s)', f: (r) => sum(0.3, [
     [osc(0.3, sweep(110, 50, 0.12), { amp: envAD(0.002, 0.07) })],
     [filt(noise(0.04, r, exp(0.008)), 'lp', 700), 0, 0.6],
   ]) },
-  punch: { desc: 'đấm/đập mạnh (0,3s)', lvl: -3, f: (r) => softclip(sum(0.3, [
+  punch: { desc: 'đấm/đập kuat (0,3s)', lvl: -3, f: (r) => softclip(sum(0.3, [
     [osc(0.3, sweep(160, 55, 0.1), { amp: envAD(0.001, 0.06) })],
     [filt(noise(0.06, r, exp(0.012)), 'bp', 1100, 0.8), 0, 1.2],
   ]), 2.5) },
-  stamp: { desc: 'đóng dấu "cộp" (0,6s)', f: (r) => withVerb(softclip(sum(0.25, [
+  stamp: { desc: 'tutup dấu "cộp" (0,6s)', f: (r) => withVerb(softclip(sum(0.25, [
     [osc(0.25, sweep(140, 70, 0.05), { amp: envAD(0.001, 0.04) })],
     [filt(noise(0.05, r, exp(0.01)), 'bp', 1800, 1.3), 0, 1.1],
   ]), 1.5), { room: 0.7, damp: 0.5, tail: 0.35 }, 0.25) },
@@ -161,7 +161,7 @@ const DEFS = {
     return withVerb(softclip(opened, 1.6), { room: 0.88, damp: 0.6, tail: 1.2 }, 0.3);
   } },
   hiss: { desc: 'xì hơi (0,7s)', f: (r) => mul(filt(noise(0.7, r), 'hp', 3500), (t) => Math.min(1, t / 0.02) * Math.exp(-t / 0.25)) },
-  beep: { desc: 'bíp điện tử ngắn (0,15s)', lvl: -7, f: () => osc(0.15, 1000, { wave: 'soft', amp: envADSR(0.003, 0.01, 0.8, 0.02, 0.11) }) },
+  beep: { desc: 'bíp điện tử pendek (0,15s)', lvl: -7, f: () => osc(0.15, 1000, { wave: 'soft', amp: envADSR(0.003, 0.01, 0.8, 0.02, 0.11) }) },
 };
 
 export const SFX_NAMES = Object.keys(DEFS);
@@ -170,7 +170,7 @@ export const SFX_LIST = SFX_NAMES.map((n) => ({ name: n, desc: DEFS[n].desc }));
 /** Tổng hợp 1 tiếng → [L, R] Float32Array 48 kHz, đỉnh −1 dBFS. */
 export function synthSfx(name, seed = 7) {
   const d = DEFS[name];
-  if (!d) throw new Error(`sfx "${name}" không có. Có: ${SFX_NAMES.join(', ')}`);
+  if (!d) throw new Error(`sfx "${name}" tidak ada. Có: ${SFX_NAMES.join(', ')}`);
   let out = d.f(rng(seed + hashStr(name)));
   if (!Array.isArray(out)) out = [out, Float32Array.from(out)];
   return normalizePeak(fade(out, 0.0005, 0.01), -1 + (d.lvl || 0));

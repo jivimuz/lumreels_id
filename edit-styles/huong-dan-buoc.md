@@ -1,11 +1,11 @@
 ---json
 {
   "id": "huong-dan-buoc",
-  "name": "Hướng dẫn từng bước",
+  "name": "Hướng dẫn từng langkah",
   "nameEn": "Step-by-step tutorial",
-  "summary": "Hướng dẫn: Bước 1/2/3, chữ gõ từng ký tự, tick dần",
+  "summary": "Hướng dẫn: Bước 1/2/3, teks gõ từng karakter, tick dần",
   "summaryEn": "Tutorial: Step 1/2/3, typewriter captions, ticks as you go",
-  "fit": "Hướng dẫn làm theo từng bước",
+  "fit": "Hướng dẫn làm theo từng langkah",
   "fitEn": "Step-by-step tutorials",
   "aboutEn": "For tutorials: installing an app, cooking, opening an account, changing a setting. Viewers follow along, so they always see which step they are on and how many are left. Opens with the result, then each step in order, ends with the result or a tip.",
   "version": 1,
@@ -23,41 +23,41 @@
   }
 }
 ---
-# Hướng dẫn từng bước
+# Hướng dẫn từng langkah
 
-Cho tutorial: cài app, nấu món, mở tài khoản, chỉnh cài đặt. Người xem làm theo, nên phải biết đang ở bước mấy và còn bao nhiêu bước. Mở bằng kết quả sẽ đạt ("3 bước để…"), giữa là từng bước theo thứ tự, cuối là kết quả hoặc lưu ý.
+Cho tutorial: pasang app, nấu món, buka akun, chỉnh pasang atur. Người lihat làm theo, nên phải biết đang ở langkah mấy và còn bao nhiêu langkah. Mở bằng hasil sẽ đạt ("3 langkah để…"), giữa là từng langkah theo urutan, cuối là hasil hoặc simpan ý.
 
 ## Cắt
-- Bỏ câu nói lại (giữ lần sau cùng), câu nói về buổi quay, từ đệm.
-- Giữ đủ mọi bước, kể cả bước ngắn. Thiếu một bước là người xem làm sai.
-- Giữ tên nút, tên menu, con số (nhiệt độ, phút, số tiền) nguyên văn.
-- Khoảng lặng lúc người nói đang thao tác dưới 0,4 giây để nguyên cho người xem kịp nhìn.
+- Bỏ câu pengulangan (giữ lần terakhir), câu nói về buổi quay, từ đệm.
+- Giữ đủ mọi langkah, kể cả langkah pendek. Thiếu một langkah là penonton làm salah.
+- Giữ tên nút, tên menu, con số (nhiệt độ, menit, số tiền) nguyên văn.
+- Khoảng lặng lúc người nói đang thao tác dưới 0,4 detik để nguyên cho penonton kịp nhìn.
 
-## Phụ đề
-- 3–4 chữ một lần ở dưới khung, chữ thường (Space Grotesk 700, 70 px).
-- Hiện kiểu gõ từng chữ cái như đang gõ máy (engine sẽ làm; trước đó hiện kiểu trượt lên).
-- Chữ nhấn xanh #5EA2FF: tên nút/menu ("Cài đặt", "Lưu"), con số, chữ "không" trong lời cảnh báo. Khoảng 1 chữ mỗi 10 giây.
+## Subtitle
+- 3–4 teks sekali di bawah khung, huruf kecil (Space Grotesk 700, 70 px).
+- Hiện kiểu gõ từng huruf như đang gõ máy (engine sẽ làm; trước đó tampilkan kiểu trượt lên).
+- Chữ nhấn xanh #5EA2FF: tên nút/menu ("Cài atur", "Lưu"), con số, teks "không" trong lời peringatan. Khoảng 1 teks mỗi 10 detik.
 
 ## Zoom
-- Push nhẹ 1,06× khi người nói chỉ vào màn hình hoặc vật đang làm. 2–5 lần mỗi phút, cách nhau ≥ 7 giây. Không punch.
+- Push ringan 1,06× khi người nói chỉ vào layar hoặc vật đang làm. 2–5 lần mỗi menit, cách nhau ≥ 7 detik. Không punch.
 
 ## Đồ hoạ
-- Mỗi bước 1 `title_card` ở chữ người nói bắt đầu bước ("bước một", "đầu tiên", "tiếp theo", "sau đó"):
-  - `kicker`: "BƯỚC 1", "BƯỚC 2"… đúng thứ tự,
-  - `title`: việc phải làm ≤ 28 ký tự, bắt đầu bằng động từ ("Mở app, vào Cài đặt").
-- Người nói không đánh số bước thì mày vẫn đánh số theo thứ tự xuất hiện.
-- Bước có thông số (nhiệt độ, thời gian, liều lượng): `counter` hoặc `spec_table` ở chữ của số đó.
-- Cuối clip 1 `checklist` các bước đã làm, `ok: true`, mỗi ý ≤ 30 ký tự. Người nói tóm lại thì bám chữ đó; không tóm thì rải `word` đều trên câu cuối, cách ≥ 0,4 giây.
-- Khi engine có thanh tiến độ bước (`stepTracker`), các bước tick dần ở góc trên suốt clip; checklist cuối vẫn giữ.
+- Mỗi langkah 1 `title_card` ở teks người nói mulai langkah ("langkah một", "đầu tiên", "tiếp theo", "sau đó"):
+  - `kicker`: "BƯỚC 1", "BƯỚC 2"… benar urutan,
+  - `title`: việc phải làm ≤ 28 karakter, mulai bằng động từ ("Mở app, vào Cài atur").
+- Người nói không đánh số langkah thì mày vẫn đánh số theo urutan ekspor tampilkan.
+- Bước có thông số (nhiệt độ, thời gian, liều lượng): `counter` hoặc `spec_table` ở teks của số đó.
+- Cuối clip 1 `checklist` các langkah đã làm, `ok: true`, mỗi ý ≤ 30 karakter. Người nói tóm lại thì bám teks đó; không tóm thì rải `word` đều trên câu cuối, cách ≥ 0,4 detik.
+- Khi engine có thanh tiến độ langkah (`stepTracker`), các langkah tick dần ở góc trên suốt clip; checklist cuối vẫn giữ.
 
 ## Tiếng động
-- Code tự gắn "click" khi thẻ bước vào, "tick" mỗi ý checklist.
-- Mày thêm "success" ở câu kết quả cuối (chỉ 1 cái).
+- Code tự gắn "click" khi thẻ langkah vào, "tick" mỗi ý checklist.
+- Mày tambah "success" ở câu hasil cuối (chỉ 1 cái).
 
 ## Nhạc
 - "chill" (lofi) −26 dB, thấp để không lấn lời chỉ dẫn.
 
-## Tự kiểm
-- Số thẻ BƯỚC bằng số bước người nói làm, đúng thứ tự, không nhảy số.
-- Tên nút/menu trên thẻ đúng chính tả như trên màn hình (theo tên riêng người dùng khai).
-- Checklist cuối cùng số ý với số bước.
+## Tự periksa
+- Số thẻ BƯỚC bằng số langkah người nói làm, benar urutan, không nhảy số.
+- Tên nút/menu trên thẻ benar chính tả như trên layar (theo tên riêng pengguna khai).
+- Checklist terakhir số ý với số langkah.

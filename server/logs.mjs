@@ -1,19 +1,20 @@
-// Nhật ký cho người dùng: xem vì sao 1 job hỏng mà không mở terminal.
+// Nhật ký cho pengguna: xem vì sao 1 job hỏng mà không mở terminal.
 //   GET /api/logs/job/:id   → job dựng từ mẫu (jobs/<id>/log.txt)
 //   GET /api/logs/edit/:id  → job edit (edits/<id>/log.txt)
 //   GET /api/logs/server    → log server gần nhất (ring buffer trong RAM + đuôi logs/server.log nếu file đó đã có)
 //   thêm ?download=1 → text/plain kèm Content-Disposition (nút "Tải file .txt")
-// Chỉ đọc. id kiểm chặt (^[\w-]{1,80}$, không có "." nên không ".."), Origin lạ → 403 như các route ghi.
+// Chỉ đọc. id kiểm chặt (^[\w-]{1,80}$, tidak ada "." nên không ".."), Origin lạ → 403 như các route ghi.
 // Mọi chữ trả ra đã qua redact(): khoá API (sk-…), KEY=/TOKEN=, header Authorization/Bearer, x-api-key, JWT,
-// token GitHub/Slack/AWS, ?key=/&token= trong URL; đường dẫn thư mục nhà rút về "~".
+// token GitHub/Slack/AWS, ?key=/&token= trong URL; path folder nhà rút về "~".
 // explain(): map lỗi hay gặp sang mã (UI tra i18n "log.why.<mã>"); không khớp mã nào → UI hiện nguyên văn (đã lọc).
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { listYouTubeQueue } from './youtube.mjs';
 
 export const LOG_TAIL = 300;          // số dòng cuối của log job trả ra
 const RING_MAX = 1000;                // số dòng log server giữ trong RAM
-const MAX_LINE = 2000;                // cắt dòng quá dài (traceback, JSON lỗi)
+const MAX_LINE = 2000;                // cắt dòng terlalu panjang (traceback, JSON lỗi)
 const ID_RE = /^[\w-]{1,80}$/;
 
 // ---- lọc bí mật ------------------------------------------------------------------------------------------------
@@ -47,7 +48,7 @@ const RULES = [
   // mật khẩu trong URL: scheme://user:pass@host
   [/(\b[a-z][a-z0-9+.-]*:\/\/[^\s:/@]+:)[^\s@/]+@/gi, `$1${HIDE}@`],
 ];
-/** Lọc bí mật + rút đường dẫn nhà về "~". Nhận chuỗi bất kỳ, trả chuỗi. */
+/** Lọc bí mật + rút path nhà về "~". Nhận chuỗi bất kỳ, trả chuỗi. */
 export function redact(text) {
   let s = String(text ?? '');
   for (const [re, to] of RULES) s = s.replace(re, to);
@@ -68,16 +69,16 @@ const WHY = [
   ['ffmpeg', /(?:spawn|ENOENT).*ff(?:mpeg|probe)|ff(?:mpeg|probe)['"]? (?:is not recognized|not found)|không thấy ff(?:mpeg|probe)|ffmpeg: command not found|cần ffmpeg/i],
   ['python', /(?:spawn|ENOENT).*python|python(?:3)?['"]? (?:is not recognized|not found)|No module named|ModuleNotFoundError|môi trường Python|chưa cài đủ phần Edit/i],
   ['claude_missing', /không thấy lệnh claude|claude['"]? (?:is not recognized|not found)|(?:spawn|ENOENT).*claude/i],
-  ['timeout', /timed? ?out|ETIMEDOUT|quá giờ|quá thời gian|hết giờ|timeout|render bị dừng|dừng sau \d+ phút|SIGTERM/i],
-  ['interrupted', /server khởi động lại|bị ngắt giữa chừng|tiến trình .* đã tắt/i],
+  ['timeout', /timed? ?out|ETIMEDOUT|quá giờ|waktu habis|hết giờ|timeout|render bị dừng|dừng sau \d+ menit|SIGTERM/i],
+  ['interrupted', /server (?:dimulai ulang|khởi động lại)|bị ngắt giữa chừng|(?:proses|tiến trình) .* (?:đã tắt|dimatikan)/i],
   ['network', /ENOTFOUND|ECONNREFUSED|ECONNRESET|EAI_AGAIN|getaddrinfo|network error|fetch failed|socket hang up/i],
   ['no_scene', /chưa có scene\/index\.html|Không thấy .*index\.html/i],
   ['scene_invalid', /Thiếu <div id="root"|#root thiếu|snapshot chỉ ra|HyperFrames render lỗi|SHADER_ERROR|lint/i],
-  ['no_speech', /không nghe được lời nào|video không có tiếng/i],
-  ['bad_video', /không đọc được video|video quá ngắn|hỏng \(dưới 1 giây\)|moov atom not found|Invalid data found/i],
-  ['edl_invalid', /EDL không hợp lệ/i],
+  ['no_speech', /không nghe được lời nào|video tidak ada tiếng/i],
+  ['bad_video', /không đọc được video|video terlalu pendek|hỏng \(dưới 1 detik\)|moov atom not found|Invalid data found/i],
+  ['edl_invalid', /EDL tidak valid/i],
 ];
-/** Tìm mã lỗi dễ hiểu trong câu lỗi (ưu tiên) rồi trong các dòng log cuối. Trả mã hoặc null. */
+/** Tìm kode galat dễ hiểu trong câu lỗi (ưu tiên) rồi trong các dòng log cuối. Trả mã hoặc null. */
 export function explain(error, lines = []) {
   const hay = [String(error || ''), ...lines.slice(-60).reverse()];
   for (const h of hay) {
@@ -89,7 +90,7 @@ export function explain(error, lines = []) {
 export const WHY_CODES = WHY.map(([c]) => c);
 
 // ---- đọc đuôi file log -------------------------------------------------------------------------------------------
-/** n dòng cuối của file (đọc tối đa 2 MB cuối, không nạp cả file lớn). */
+/** n dòng cuối của file (đọc maksimal 2 MB cuối, không nạp cả file lớn). */
 export function tailFile(file, n = LOG_TAIL) {
   let fd;
   try {
@@ -103,7 +104,7 @@ export function tailFile(file, n = LOG_TAIL) {
     if (st.size > len) all = all.slice(1); // dòng đầu có thể bị cắt giữa chừng
     all = all.filter((l) => l.length);
     return { lines: all.slice(-n), total: all.length, truncated: all.length > n || st.size > len };
-  } catch { return { lines: [], total: 0, truncated: false }; } finally { if (fd !== undefined) try { fs.closeSync(fd); } catch { /* bỏ qua */ } }
+  } catch { return { lines: [], total: 0, truncated: false }; } finally { if (fd !== undefined) try { fs.closeSync(fd); } catch { /* lewati */ } }
 }
 
 // ---- log server: ring buffer -------------------------------------------------------------------------------------
@@ -118,7 +119,7 @@ export function installLogCapture(root) {
   if (installed) return;
   installed = true;
   const f = process.env.LUMREELS_LOG_FILE || path.join(root, 'logs', 'server.log');
-  try { if (fs.statSync(f).isFile()) ringFile = f; } catch { /* không có file: chỉ RAM */ }
+  try { if (fs.statSync(f).isFile()) ringFile = f; } catch { /* tidak ada file: chỉ RAM */ }
   for (const level of ['log', 'info', 'warn', 'error']) {
     const orig = console[level].bind(console);
     console[level] = (...args) => {
@@ -137,7 +138,7 @@ export function installLogCapture(root) {
     };
   }
 }
-/** Log server gần nhất (đã lọc). Ring ít dòng (vừa khởi động lại) → nối đuôi file log nếu có. */
+/** Log server gần nhất (đã lọc). Ring ít dòng (vừa dimulai ulang) → nối đuôi file log nếu có. */
 export function serverLog(n = LOG_TAIL) {
   let lines = ring.slice(-n);
   let source = 'memory';
@@ -152,11 +153,11 @@ export function serverLog(n = LOG_TAIL) {
 
 // ---- nhật ký 1 job ------------------------------------------------------------------------------------------------
 const TPL_STEPS = ['generating', 'waiting_agent', 'previewing', 'rendering'];
-/** Bước hỏng của job dựng từ mẫu: trạng thái cuối cùng trước "error" trong log ("trạng thái → X"). */
+/** Bước hỏng của job dựng từ mẫu: status cuối cùng trước "error" trong log ("status → X"). */
 function tplFailedStep(lines) {
   let last = null;
   for (const l of lines) {
-    const m = /trạng thái → (\w+)/.exec(l);
+    const m = /(?:status|trạng thái) → (\w+)/.exec(l);
     if (!m) continue;
     if (m[1] === 'error') return last;
     if (TPL_STEPS.includes(m[1])) last = m[1];
@@ -165,8 +166,31 @@ function tplFailedStep(lines) {
 }
 /**
  * Nhật ký job: {kind, id, status, step, error, why, lines[], total, truncated}. Mọi chữ đã lọc.
- * kind 'job' (dựng từ mẫu, step = mã trạng thái: generating | previewing | rendering …) hoặc 'edit' (step = tên bước edit).
+ * kind 'job' (dựng từ mẫu, step = mã status: generating | previewing | rendering …) hoặc 'edit' (step = tên bước edit).
  */
+export function youtubeItemLog(id) {
+  const queue = listYouTubeQueue();
+  const item = queue.find((x) => x.id === id);
+  if (!item) return null;
+  const failed = item.status === 'error';
+  const error = item.error || null;
+  const lines = [
+    `Topic: ${item.topic}`,
+    `Template: ${item.templateId}`,
+    `Status: ${item.status}`,
+    ...(item.script ? [`Script:\n${item.script}`] : []),
+    ...(item.error ? [`Error: ${item.error}`] : []),
+  ];
+  return {
+    kind: 'youtube', id, status: item.status, failed, step: item.progressStage || null,
+    error: error ? clip(redact(error)) : null,
+    why: failed ? explain(error, [item.error]) : null,
+    lines: lines.flatMap((l) => l.split(/\r?\n/)).map((l) => clip(redact(l))), total: lines.length, truncated: false,
+    title: redact(item.topic || ''),
+    at: new Date().toISOString(),
+  };
+}
+
 export function jobLog(kind, id, { jobsDir, editsDir, readJob, readEdit }) {
   if (!ID_RE.test(String(id))) return null;
   const base = kind === 'edit' ? editsDir : jobsDir;
@@ -188,12 +212,12 @@ export function jobLog(kind, id, { jobsDir, editsDir, readJob, readEdit }) {
   };
 }
 
-/** Văn bản .txt để tải về / chép (đầu: trạng thái, bước, lỗi; rồi log thô). */
+/** Văn bản .txt để tải về / chép (đầu: status, bước, lỗi; rồi log thô). */
 export function logText(v) {
   const head = v.kind === 'server'
     ? [`LumReels — nhật ký server (${v.at})`, `nguồn: ${v.source}, ${v.lines.length} dòng`]
-    : [`LumReels — nhật ký ${v.kind === 'edit' ? 'edit' : 'job'} ${v.id}${v.title ? ` (${v.title})` : ''}`, `trạng thái: ${v.status}${v.step ? ` · bước hỏng: ${v.step}` : ''}`,
-      ...(v.error ? [`lỗi: ${v.error}`] : []), ...(v.why ? [`mã lỗi: ${v.why}`] : []), `xuất lúc: ${v.at}`];
+    : [`LumReels — nhật ký ${v.kind === 'edit' ? 'edit' : 'job'} ${v.id}${v.title ? ` (${v.title})` : ''}`, `status: ${v.status}${v.step ? ` · bước hỏng: ${v.step}` : ''}`,
+      ...(v.error ? [`galat: ${v.error}`] : []), ...(v.why ? [`kode galat: ${v.why}`] : []), `xuất lúc: ${v.at}`];
   return `${head.join('\n')}\n${'-'.repeat(60)}\n${v.lines.join('\n')}\n`;
 }
 
@@ -201,16 +225,16 @@ export function logText(v) {
 export function handleLogRoute(req, res, p, url, ctx) {
   if (!p.startsWith('/api/logs')) return false;
   if (req.method !== 'GET' && req.method !== 'HEAD') { ctx.send(res, 405, { error: 'chỉ đọc' }); return true; }
-  // Origin lạ (trang web khác gọi fetch) → 403; không có Origin (cùng trang / curl cục bộ) thì cho.
-  if (!ctx.originOk(req)) { ctx.send(res, 403, { error: 'origin không hợp lệ' }); return true; }
+  // Origin lạ (trang web khác gọi fetch) → 403; tidak ada Origin (cùng trang / curl cục bộ) thì cho.
+  if (!ctx.originOk(req)) { ctx.send(res, 403, { error: 'origin tidak valid' }); return true; }
   let v = null;
   if (p === '/api/logs/server') v = serverLog();
   else {
-    const m = /^\/api\/logs\/(job|edit)\/([^/]+)$/.exec(p);
-    if (!m) { ctx.send(res, 404, { error: 'không có API này' }); return true; }
-    if (!ID_RE.test(m[2])) { ctx.send(res, 400, { error: 'id không hợp lệ' }); return true; }
-    v = jobLog(m[1], m[2], ctx);
-    if (!v) { ctx.send(res, 404, { error: 'không thấy job' }); return true; }
+    const m = /^\/api\/logs\/(job|edit|youtube)\/([^/]+)$/.exec(p);
+    if (!m) { ctx.send(res, 404, { error: 'tidak ada API này' }); return true; }
+    if (!ID_RE.test(m[2])) { ctx.send(res, 400, { error: 'id tidak valid' }); return true; }
+    v = m[1] === 'youtube' ? youtubeItemLog(m[2]) : jobLog(m[1], m[2], ctx);
+    if (!v) { ctx.send(res, 404, { error: 'job tidak ditemukan' }); return true; }
   }
   if (url.searchParams.get('download') === '1') {
     const name = v.kind === 'server' ? 'lumreels-server-log.txt' : `lumreels-${v.kind}-${v.id}-log.txt`;

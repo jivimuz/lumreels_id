@@ -1,4 +1,4 @@
-/* "Tạo mẫu từ video" (learn-panel.js). Dùng token của style.css (--panel, --ink, --accent…). */
+/* "Buat template dari video" (learn-panel.js). Menggunakan token dari style.css (--panel, --ink, --accent…). */
 .lp-open { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 16px; border-radius: 999px; border: 1px solid var(--accent); background: transparent; color: var(--accent); font-weight: 600; cursor: pointer; transition: background .15s, color .15s; }
 .lp-open svg { width: 18px; height: 18px; flex: none; }
 .lp-open:hover { background: var(--accent); color: var(--accent-ink); }

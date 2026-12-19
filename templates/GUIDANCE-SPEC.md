@@ -1,84 +1,84 @@
-# Khuôn viết guidance cho 1 mẫu video
+# Format menulis guidance untuk 1 template video
 
-Mỗi mẫu trong `templates/catalog.json` có đúng 1 file `templates/guidance/<id>.md`.
-Người đọc file này là **AI dựng cảnh**: nó nhận nội dung mới của người dùng + file guidance, rồi viết code cảnh mới ra video cùng phong cách với mẫu. Nó KHÔNG xem video gốc, nên guidance phải đủ để dựng lại mà không cần nhìn mẫu.
+Setiap template di `templates/catalog.json` punya tepat 1 file `templates/guidance/<id>.md`.
+Pembaca file ini adalah **AI pembangun scene**: ia menerima konten baru dari pengguna + file guidance, lalu menulis kode scene baru menjadi video dengan gaya yang sama seperti template. Ia TIDAK melihat video asli, jadi guidance harus cukup lengkap untuk membangun ulang tanpa perlu melihat template.
 
-## Nguồn để viết
-- Video tham chiếu của chính mày (tự quay, tự dựng, hoặc video mày có quyền dùng), tách khung bằng `python tools/fetch_refs.py` (xem README, mục "Thêm mẫu mới"). Thư mục `templates/ref/` chỉ nằm trên máy mày, không đưa lên repo.
-- `templates/ref/<id>/sheet.jpg`: lưới 4x4, 16 khung, cách nhau 0,5 giây, đọc trái→phải, trên→dưới (khung 1 = 0,0s, khung 16 = 7,5s).
-- `templates/ref/<id>/frames/f_01..16.jpg`: từng khung to hơn, mở khi cần xem chi tiết (chữ nhỏ, hoạ tiết, chuyển cảnh).
-- `templates/catalog.json`: tên phong cách, nhóm (faceless / ads / multi-style).
-- Không nghe được audio: phần âm thanh suy ra từ hình + mô tả, ghi rõ là "đề xuất".
+## Sumber untuk menulis
+- Video referensi milikmu sendiri (rekam sendiri, edit sendiri, atau video yang kamu punya haknya), dipecah jadi frame dengan `python tools/fetch_refs.py` (lihat README, bagian "Menambah template baru"). Folder `templates/ref/` hanya ada di komputermu, tidak diunggah ke repo.
+- `templates/ref/<id>/sheet.jpg`: grid 4x4, 16 frame, berjarak 0,5 detik, dibaca kiri→kanan, atas→bawah (frame 1 = 0,0s, frame 16 = 7,5s).
+- `templates/ref/<id>/frames/f_01..16.jpg`: tiap frame diperbesar, dibuka saat perlu lihat detail (teks kecil, motif, transisi).
+- `templates/catalog.json`: nama gaya, kelompok (faceless / ads / multi-style).
+- Audio tidak bisa didengar: bagian audio ditebak dari visual + deskripsi, ditulis jelas sebagai "saran".
 
-## Luật viết
-1. Tả cái nhìn thấy, bằng số đo: màu ghi mã hex ước lượng, vị trí ghi theo % khung 1080×1920, thời điểm ghi theo giây.
-2. Tách **phong cách** (giữ nguyên với mọi nội dung) khỏi **nội dung mẫu** (thay được). KHÔNG chép tên thương hiệu, tên quán/kênh/handle, tên nhân vật, khẩu hiệu, giá hay thông số của video tham chiếu vào guidance — kể cả ở cột ví dụ: AI dựng cảnh sẽ chép thẳng ví dụ vào video. Ví dụ ô dùng chỗ giữ (`<tên quán>`, `@tenkenh`) hoặc ví dụ trung tính tiếng Việt tự đặt.
-3. Mỗi luật phải kiểm được trên khung hình ("tiêu đề 2 dòng, dòng 2 có 1 cụm màu vàng"), không viết kiểu "đẹp, hiện đại".
-4. Không bịa chi tiết không thấy trong khung. Chỗ đoán thì ghi "(đoán)".
-5. Dài 80–160 dòng. Tiếng Việt.
-6. Kỹ thuật phải chạy được với engine: chỉ Three.js lõi (không addon `examples/jsm`), font trong AUTHORING §4, ngân sách hiệu năng AUTHORING §10.8.
+## Aturan menulis
+1. Deskripsikan apa yang terlihat, dengan ukuran pasti: warna ditulis kode hex perkiraan, posisi ditulis dalam % dari frame 1080×1920, waktu ditulis dalam detik.
+2. Pisahkan **gaya** (tetap sama untuk konten apa pun) dari **konten contoh** (bisa diganti). JANGAN menyalin nama merek, nama toko/kanal/handle, nama karakter, slogan, harga atau angka dari video referensi ke dalam guidance — termasuk di kolom contoh: AI pembangun scene akan menyalin contoh itu langsung ke video. Isi kolom contoh dengan placeholder (`<nama toko>`, `@namakanal`) atau contoh netral berbahasa Indonesia buatan sendiri.
+3. Setiap aturan harus bisa diperiksa langsung di frame ("judul 2 baris, baris 2 ada 1 kata berwarna kuning"), jangan menulis seperti "bagus, modern".
+4. Jangan mengarang detail yang tidak terlihat di frame. Bagian yang hanya tebakan ditulis "(tebakan)".
+5. Panjang 80–160 baris. Bahasa Indonesia.
+6. Teknik harus bisa berjalan di engine: hanya Three.js inti (tanpa addon `examples/jsm`), font ada di AUTHORING §4, anggaran performa AUTHORING §10.8.
 
-## Cấu trúc bắt buộc (giữ đúng tên mục, đúng thứ tự)
+## Struktur wajib (nama bagian dan urutan harus persis sama)
 
 ```
 ---
 id: "009"
-title: Biểu đồ lãi kép tăng dần   # tên phong cách = name trong catalog.json
+title: Grafik bunga majemuk meningkat   # nama gaya = name di catalog.json
 category: faceless            # faceless | ads | multi-style
-genre: tài chính cá nhân
+genre: keuangan pribadi
 technique: [svg, dom]         # svg | dom | canvas2d | webgl-shader | three
-difficulty: 2                 # 1 dễ (2D phẳng) … 5 khó (3D + shader + nhân vật diễn)
+difficulty: 2                 # 1 mudah (2D datar) … 5 sulit (3D + shader + karakter beraksi)
 aspect: "9:16"
 duration_s: 8
-narration: false              # mẫu gốc có lời đọc không (đoán theo mô tả)
+narration: false              # apakah template asli punya narasi (tebak dari deskripsi)
 ---
 
-## 1. Một câu
-Video này là gì, cho kênh/ngành nào, cái gì làm người xem dừng lại.
+## 1. Satu kalimat
+Video ini tentang apa, untuk kanal/industri apa, apa yang membuat penonton berhenti scroll.
 
-## 2. Hợp với nội dung nào
-3–5 gạch: loại nội dung đổ vào mẫu này thì hợp; 1–2 gạch: loại không hợp.
+## 2. Cocok untuk konten apa
+3–5 poin: jenis konten yang cocok dituangkan ke template ini; 1–2 poin: jenis yang tidak cocok.
 
-## 3. Ô nội dung
-Dòng đầu mục luôn là: "Ví dụ chỉ để hiểu định dạng ô; không chép ví dụ vào video."
-Bảng: tên ô | bắt buộc? | giới hạn (số chữ, số dòng, kiểu dữ liệu) | ví dụ trung tính (không lấy chữ của video tham chiếu).
-Đây là thứ AI phải rút ra từ nội dung người dùng trước khi dựng.
+## 3. Slot konten
+Baris pertama bagian ini selalu: "Contoh hanya untuk memahami format slot; jangan menyalin contoh ke video."
+Tabel: nama slot | wajib? | batasan (jumlah karakter, jumlah baris, jenis data) | contoh netral (bukan dari teks video referensi).
+Ini yang harus diambil AI dari konten pengguna sebelum membangun.
 
-## 4. Phong cách hình
-Bảng màu (hex + vai trò), font (kiểu chữ + font Google gần nhất), chất liệu/texture,
-nét vẽ, ánh sáng, hạt/nhiễu, độ sâu. Thứ gì luôn có mặt trên khung.
+## 4. Gaya visual
+Palet warna (hex + peran), font (jenis huruf + font Google terdekat), material/tekstur,
+gaya goresan, pencahayaan, butiran/noise, kedalaman. Apa yang selalu ada di setiap frame.
 
-## 5. Bố cục
-Các vùng trên khung 1080×1920 theo % (trên xuống dưới), cái gì nằm ở đâu, lề an toàn.
+## 5. Tata letak
+Zona-zona di frame 1080×1920 dalam % (atas ke bawah), apa yang ada di mana, margin aman.
 
-## 6. Dòng thời gian
-Bảng theo nhịp: mốc giây | chuyện gì xảy ra | phần tử nào vào/ra | kiểu chuyển động (easing, độ dài).
-Phải phủ hết 0–8s. Ghi rõ nhịp hook (0–1s), cao trào, và khung kết.
+## 6. Garis waktu
+Tabel berdasarkan ritme: detik ke berapa | apa yang terjadi | elemen mana masuk/keluar | jenis gerakan (easing, durasi).
+Harus mencakup seluruh 0–8s. Tulis jelas ritme hook (0–1s), klimaks, dan frame penutup.
 
-## 7. Luật chuyển động
-Nhịp chung (bao lâu có 1 phần tử mới), easing đặc trưng, chuyển động nền liên tục,
-camera (đứng yên / đẩy / bay), chuyển cảnh. Thứ gì KHÔNG BAO GIỜ đứng im.
+## 7. Aturan gerakan
+Ritme umum (berapa lama sampai ada elemen baru), easing khas, gerakan latar yang terus-menerus,
+kamera (diam / dorong / terbang), transisi scene. Apa yang TIDAK PERNAH diam.
 
-## 8. Cách dựng bằng code
-Gợi ý kỹ thuật cụ thể để ra đúng chất: thành phần nào SVG, thành phần nào canvas/shader/three,
-mẹo tạo texture bằng thủ tục (không dùng ảnh ngoài), công thức nếu có.
+## 8. Cara membangun dengan kode
+Saran teknik konkret agar hasilnya tepat: bagian mana pakai SVG, bagian mana pakai canvas/shader/three,
+trik membuat tekstur secara prosedural (tanpa gambar dari luar), rumus kalau ada.
 
-## 9. Âm thanh (đề xuất)
-Nhạc nền kiểu gì, tiếng động gắn vào mốc nào, có lời đọc không và giọng thế nào.
+## 9. Audio (saran)
+Musik latar seperti apa, efek suara dipasang di detik mana, ada narasi atau tidak dan suaranya seperti apa.
 
-## 10. Khi nội dung dài hơn 8 giây
-Cách nhân mẫu thành nhiều cảnh: cảnh nào lặp, cái gì giữ xuyên suốt, chuyển cảnh ra sao.
+## 10. Saat konten lebih dari 8 detik
+Cara menggandakan template jadi beberapa scene: scene mana yang berulang, apa yang tetap konsisten, bagaimana transisinya.
 
-## 11. Đừng làm
-3–6 lỗi sẽ làm video lệch khỏi phong cách mẫu.
+## 11. Jangan lakukan
+3–6 kesalahan yang akan membuat video melenceng dari gaya template.
 
-## 12. Tự kiểm
-5–8 câu hỏi có/không để so khung hình vừa dựng với mẫu.
+## 12. Periksa sendiri
+5–8 pertanyaan ya/tidak untuk membandingkan frame yang baru dibangun dengan template.
 ```
 
-Mẫu tham khảo đã viết xong: `templates/guidance/009.md`.
+Contoh referensi yang sudah selesai ditulis: `templates/guidance/009.md`.
 
-## Bản tiếng Anh (`templates/guidance-en/<id>.md`)
-Nội dung người dùng tiếng Anh → `generator/prompt.mjs` nạp bản Anh nếu có (không có thì dùng bản Việt + luật "mọi chữ trên màn bằng tiếng Anh").
-Bản Anh giữ nguyên frontmatter (chỉ dịch `title`, `genre`), giữ nguyên tên ô §3, đủ 12 mục với tên: 1. One line · 2. Fits which content · 3. Content slots · 4. Visual style · 5. Layout · 6. Timeline · 7. Motion rules · 8. How to build in code · 9. Sound (suggested) · 10. When content runs longer than 8 seconds · 11. Don't · 12. Self-check.
-Kiểm: `node scripts/guidance-en.mjs check`. Dịch hàng loạt: `prep` → công cụ batch → `apply` (xem đầu file script).
+## Versi bahasa Inggris (`templates/guidance-en/<id>.md`)
+Konten pengguna berbahasa Inggris → `generator/prompt.mjs` memuat versi Inggris kalau ada (kalau tidak ada, pakai versi Indonesia + aturan "semua teks di layar berbahasa Inggris").
+Versi Inggris mempertahankan frontmatter apa adanya (hanya menerjemahkan `title`, `genre`), mempertahankan nama slot §3 apa adanya, tetap 12 bagian dengan nama: 1. One line · 2. Fits which content · 3. Content slots · 4. Visual style · 5. Layout · 6. Timeline · 7. Motion rules · 8. How to build in code · 9. Sound (suggested) · 10. When content runs longer than 8 seconds · 11. Don't · 12. Self-check.
+Cek: `node scripts/guidance-en.mjs check`. Terjemahan massal: `prep` → alat batch → `apply` (lihat awal file script).

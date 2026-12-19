@@ -1,9 +1,9 @@
 ---json
 {
   "id": "vlog-nhe",
-  "name": "Vlog nhẹ nhàng",
+  "name": "Vlog ringan nhàng",
   "nameEn": "Chill vlog",
-  "summary": "Đời thường, chữ nhỏ mờ vào, ít cắt khoảng lặng",
+  "summary": "Đời thường, teks nhỏ mờ vào, ít cắt jeda hening",
   "summaryEn": "Everyday life, small soft captions, pauses kept",
   "fit": "Vlog đời thường, không khí chill",
   "fitEn": "Everyday vlogs, chill mood",
@@ -20,35 +20,35 @@
   "music": { "gainDb": -19, "duckDb": 8, "fadeOut": 3.0, "default": "chill" }
 }
 ---
-# Vlog nhẹ nhàng
+# Vlog ringan nhàng
 
-Cho vlog đời thường, đi cà phê, dọn nhà, một ngày làm việc. Chill, không vội, người xem ở lại vì không khí. Giữ cảnh và tiếng xung quanh, chỉ cắt chỗ hỏng thật sự. Khi chọn đoạn: hook là khoảnh khắc đẹp hoặc câu nói tự nhiên dễ thương, end là câu kết nhẹ.
+Cho vlog đời thường, đi cà phê, dọn nhà, một ngày làm việc. Chill, không vội, penonton ở lại vì không khí. Giữ cảnh và tiếng xung quanh, chỉ cắt chỗ hỏng thật sự. Khi pilih đoạn: hook là khoảnh khắc bagus hoặc câu nói tự nhiên dễ thương, end là câu kết ringan.
 
 ## Cắt
-- Ít cắt. Chỉ bỏ câu nói lại rõ ràng (giữ lần sau cùng) và câu nói về buổi quay ("quay lại nhé").
-- KHÔNG bỏ từ đệm, tiếng cười, "ừm" khi đang nghĩ: đó là chất tự nhiên của vlog. Kiểu này tắt cắt từ đệm tự động.
-- Khoảng lặng dưới 1,5 giây để nguyên (tiếng mưa, tiếng pha cà phê). Dài hơn code rút còn khoảng 0,8 giây.
-- Không bỏ câu nào chỉ vì nó không có thông tin.
+- Ít cắt. Chỉ bỏ câu pengulangan jelas (giữ lần terakhir) và câu nói về buổi quay ("quay lại nhé").
+- KHÔNG bỏ từ đệm, tiếng cười, "ừm" khi đang nghĩ: đó là chất tự nhiên của vlog. Kiểu này matikan cắt từ đệm otomatis.
+- Khoảng lặng dưới 1,5 detik để nguyên (tiếng mưa, tiếng pha cà phê). Dài hơn code rút còn khoảng 0,8 detik.
+- Không bỏ câu nào chỉ vì nó tidak ada thông tin.
 
-## Phụ đề
-- 4–5 chữ một lần, chữ viết tay nhỏ (Patrick Hand, 60 px), màu kem #FFFDF7, viền mảnh, sát dưới khung.
-- Hiện mờ dần vào và mờ dần ra, chậm (engine sẽ làm; trước đó hiện kiểu trượt lên).
-- Rất ít chữ nhấn (khoảng 1 chữ mỗi 30 giây), màu đào #F5C6A5: tên món, tên chỗ, cảm xúc ("thích", "mệt").
-- Không viết hoa cả câu. Giữ nguyên cách nói ("hong", "nè") nếu máy nghe đúng.
+## Subtitle
+- 4–5 teks sekali, teks tulis tay nhỏ (Patrick Hand, 60 px), màu kem #FFFDF7, viền mảnh, sát dưới khung.
+- Hiện mờ dần vào và mờ dần ra, lambat (engine sẽ làm; trước đó tampilkan kiểu trượt lên).
+- Rất ít teks nhấn (khoảng 1 teks mỗi 30 detik), màu đào #F5C6A5: tên món, tên chỗ, cảm xúc ("thích", "mệt").
+- Không tulis hoa cả câu. Giữ nguyên cách nói ("hong", "nè") nếu máy nghe benar.
 
 ## Zoom
-- Gần như không. Tối đa 1–2 lần đẩy rất chậm (1,03×, 6 giây) mỗi phút, ở cảnh đẹp hoặc câu cảm xúc. Không punch.
+- Gần như không. Tối đa 1–2 lần đẩy rất lambat (1,03×, 6 detik) mỗi menit, ở cảnh bagus hoặc câu cảm xúc. Không punch.
 
 ## Đồ hoạ
-- Không dùng.
+- Không pakai.
 
 ## Tiếng động
-- Tối đa 2 cái, rất nhẹ: "sparkle" ở khoảnh khắc dễ thương, "chime" ở câu kết. Không có cũng được.
+- Tối đa 2 cái, rất ringan: "sparkle" ở khoảnh khắc dễ thương, "chime" ở câu kết. Tidak ada lamang được.
 
 ## Nhạc
-- "chill" (lofi, tiếng đĩa than) −19 dB, nổi hơn các kiểu khác vì là một phần không khí. Hạ nhẹ khi nói (8 dB).
+- "chill" (lofi, tiếng đĩa than) −19 dB, nổi hơn các kiểu khác vì là một phần không khí. Hạ ringan khi nói (8 dB).
 
-## Tự kiểm
-- Clip nghe vẫn tự nhiên, không có cú nhảy hình liên tục.
+## Tự periksa
+- Clip nghe vẫn tự nhiên, tidak ada cú nhảy hình terus-menerus.
 - Không mất tiếng cười hay câu cảm thán.
-- Số zoom ≤ 2 mỗi phút.
+- Số zoom ≤ 2 mỗi menit.

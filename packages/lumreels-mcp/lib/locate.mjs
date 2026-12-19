@@ -1,5 +1,5 @@
-// Tìm bản cài LumReels trên máy. Chỉ ĐỌC đĩa: không tải, không cài, không sửa gì.
-// Thứ tự: LUMREELS_DIR → %LOCALAPPDATA%\LumReels\app (bộ cài Windows) → ~/.lumreels/app.
+// Cari instalasi LumReels di mesin. Hanya BACA disk: tidak mengunduh, memasang, atau mengubah apa pun.
+// Urutan: LUMREELS_DIR → %LOCALAPPDATA%\LumReels\app (pemasang Windows) → ~/.lumreels/app.
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -7,19 +7,19 @@ import path from 'node:path';
 export const INSTALL_URL = 'https://github.com/lumtekvn/lumreels#install';
 export const MIN_NODE_MAJOR = 22;
 
-/** Các thư mục ứng viên theo thứ tự ưu tiên: [{ dir, from }]. */
+/** Folder kandidat berdasarkan urutan prioritas: [{ dir, from }]. */
 export function candidates(env = process.env) {
   const out = [];
   const custom = expandHome((env.LUMREELS_DIR || '').trim());
-  // Bỏ qua giá trị rỗng hoặc chỗ giữ chưa thay (vd ${user_config.lumreels_dir} của MCPB khi người dùng để trống).
-  // Đường dẫn tương đối: giữ nguyên để inspect() báo lỗi (cwd của client MCP không đoán trước được).
+  // Abaikan nilai kosong atau placeholder yang belum diganti (mis. ${user_config.lumreels_dir} dari MCPB jika dikosongkan pengguna).
+  // Path relatif: biarkan agar inspect() melaporkan galat (cwd klien MCP tidak dapat diprediksi).
   if (custom && !custom.startsWith('${')) out.push({ dir: path.isAbsolute(custom) ? path.resolve(custom) : custom, from: 'LUMREELS_DIR' });
   if (env.LOCALAPPDATA) out.push({ dir: path.join(env.LOCALAPPDATA, 'LumReels', 'app'), from: 'Windows installer' });
   out.push({ dir: path.join(os.homedir(), '.lumreels', 'app'), from: '~/.lumreels/app' });
   return out;
 }
 
-/** "~", "~/x", "~\x" → thư mục nhà. Shell không mở ~ khi giá trị nằm trong file cấu hình JSON của client MCP. */
+/** "~", "~/x", "~\x" → folder home. Shell tidak mengekspansi ~ di dalam file konfigurasi JSON klien MCP. */
 export function expandHome(p) {
   if (p === '~') return os.homedir();
   if (p.startsWith('~/') || p.startsWith('~\\')) return path.join(os.homedir(), p.slice(2));
@@ -30,7 +30,7 @@ function readJson(file) {
   try { return JSON.parse(fs.readFileSync(file, 'utf8')); } catch { return null; }
 }
 
-/** Kiểm 1 thư mục: trả { ok, dir, from, version, problem }. problem = câu giải thích cho người dùng khi chưa dùng được. */
+/** Periksa 1 folder: mengembalikan { ok, dir, from, version, problem }. problem = penjelasan untuk pengguna jika belum bisa dipakai. */
 export function inspect(dir, from) {
   if (!path.isAbsolute(dir)) return { ok: false, dir, from, problem: `${from} must be an absolute path (got "${dir}"), e.g. C:\\Users\\you\\LumReels\\app or ~/lumreels` };
   const server = path.join(dir, 'mcp', 'server.mjs');
@@ -44,8 +44,8 @@ export function inspect(dir, from) {
 }
 
 /**
- * Bản cài dùng được đầu tiên. LUMREELS_DIR đã đặt mà sai thì KHÔNG rơi xuống chỗ khác (tránh chạy nhầm bản),
- * trả lỗi của chính nó. Không thấy gì: { ok:false, problems:[...] }.
+ * Instalasi valid pertama. Jika LUMREELS_DIR disetel tetapi salah, JANGAN jatuh ke lokasi lain (hindari salah versi),
+ * kembalikan galatnya sendiri. Tidak ditemukan: { ok:false, problems:[...] }.
  */
 export function locate(env = process.env) {
   const problems = [];
@@ -53,7 +53,7 @@ export function locate(env = process.env) {
     const r = inspect(dir, from);
     if (r.ok) return r;
     if (from === 'LUMREELS_DIR') return { ...r, problems: [r.problem] };
-    // Thư mục không tồn tại thì không đáng kể ra; có mà hỏng thì báo.
+    // Folder yang tidak ada diabaikan; jika ada tetapi rusak maka dilaporkan.
     if (fs.existsSync(dir)) problems.push(r.problem);
   }
   return { ok: false, problems };

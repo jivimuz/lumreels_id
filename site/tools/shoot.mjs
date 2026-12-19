@@ -1,5 +1,5 @@
-// QA site: chụp 375px và 1440px (sáng + tối), kiểm tràn ngang, font, lỗi console.
-//   (cần server tĩnh) node site/tools/shoot.mjs http://127.0.0.1:8765/
+// QA site: ambil screenshot 375px dan 1440px (terang + gelap), cek overflow horizontal, font, error console.
+//   (perlu server statis) node site/tools/shoot.mjs http://127.0.0.1:8765/
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -45,7 +45,7 @@ for (const [w, h, mobile] of [[375, 812, true], [1440, 900, false]]) {
     });
     const tag = `${w}-${scheme}`; console.error("step", tag);
     await page.screenshot({ path: path.join(OUT, `${tag}-top.png`) });
-    // cuộn hết trang để ảnh poster lazy tải xong rồi mới chụp cả trang
+    // gulir seluruh halaman agar poster lazy selesai dimuat sebelum screenshot halaman penuh
     await page.evaluate(async () => {
       for (let y = 0; y < document.body.scrollHeight; y += 600) { window.scrollTo(0, y); await new Promise((r) => setTimeout(r, 80)); }
       window.scrollTo(0, 0);
@@ -57,7 +57,7 @@ for (const [w, h, mobile] of [[375, 812, true], [1440, 900, false]]) {
     await page.close();
   }
 }
-// tương tác: lọc + mở hộp chi tiết ở 1440
+// interaksi: filter + buka dialog detail pada 1440
 const page = await browser.newPage();
 await page.setViewport({ width: 1440, height: 900 });
 await page.goto(URL, { waitUntil: 'networkidle2' });

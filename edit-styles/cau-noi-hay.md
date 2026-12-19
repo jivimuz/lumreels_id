@@ -26,33 +26,33 @@
 ---
 # Trích câu nói hay
 
-Cho clip truyền cảm hứng, lời khuyên đời, câu nói đáng nhớ. Cả clip dẫn tới MỘT câu chốt, câu đó hiện chữ to giữa khung như trích dẫn, video phía sau tối và mờ dần. Hook là câu đặt vấn đề hoặc câu chuyện ngắn, end là câu chốt nói trọn, dài 15–40 giây.
+Cho clip truyền cảm hứng, lời khuyên đời, câu nói đáng nhớ. Cả clip dẫn tới MỘT câu chốt, câu đó tampilkan teks to giữa khung như trích dẫn, video phía sau tối và mờ dần. Hook là câu atur vấn đề hoặc cerita pendek, end là câu chốt nói trọn, panjang 15–40 detik.
 
 ## Cắt
-- Bỏ câu chào, câu nói lại (giữ lần sau cùng), từ đệm, câu nói về buổi quay.
-- Giữ nhịp chậm: khoảng lặng dưới 0,7 giây để nguyên. Khoảng ngừng ngay trước câu chốt phải còn (code rút khoảng dài còn khoảng 0,6 giây).
-- Câu chốt giữ nguyên văn, không cắt chữ nào trong câu, kể cả trợ từ.
-- Không kết clip ngay sau câu chốt: giữ thêm tối đa 1 câu ngắn nếu nó làm câu chốt thấm hơn, còn không thì kết ở câu chốt.
+- Bỏ câu chào, câu pengulangan (giữ lần terakhir), từ đệm, câu nói về buổi quay.
+- Giữ nhịp lambat: jeda hening dưới 0,7 detik để nguyên. Khoảng ngừng ngay trước câu chốt phải còn (code rút khoảng panjang còn khoảng 0,6 detik).
+- Câu chốt pertahankan văn, không cắt teks nào trong câu, kể cả trợ từ.
+- Không kết clip ngay sau câu chốt: giữ tambah maksimal 1 câu pendek nếu nó làm câu chốt thấm hơn, còn không thì kết ở câu chốt.
 
-## Phụ đề
-- Phần dẫn: 3–4 chữ một lần, chữ có chân (Lora 600, 66 px), màu kem #F5F1E8, ở dưới khung, mờ vào chậm.
-- Câu chốt: hiện kiểu trích dẫn (engine sẽ làm): chữ Playfair Display nghiêng 88 px giữa khung, dấu ngoặc kép vàng đồng #D4AF37, từng chữ hiện lần lượt theo lời, video phía sau tối còn 35% và mờ 8 px trong 0,8 giây. Phụ đề thường tắt trong lúc đó.
-- Ghi câu chốt vào notes dạng `QUOTE: [i]–[j]`. Trước khi engine làm được: nhấn (highlights) MỌI chữ của câu chốt để cả câu hiện vàng đồng.
-- Phần dẫn rất ít chữ nhấn (khoảng 1 chữ mỗi 20 giây).
+## Subtitle
+- Phần dẫn: 3–4 teks sekali, teks có chân (Lora 600, 66 px), màu kem #F5F1E8, di bawah khung, mờ vào lambat.
+- Câu chốt: tampilkan kiểu trích dẫn (engine sẽ làm): teks Playfair Display ntulisêng 88 px giữa khung, dấu ngoặc kép vàng đồng #D4AF37, từng teks tampilkan lần lượt theo lời, video phía sau tối còn 35% và mờ 8 px trong 0,8 detik. Subtitle thường matikan trong lúc đó.
+- Ghi câu chốt vào notes dạng `QUOTE: [i]–[j]`. Trước khi engine làm được: nhấn (highlights) MỌI teks của câu chốt để cả câu tampilkan vàng đồng.
+- Phần dẫn rất ít teks nhấn (khoảng 1 teks mỗi 20 detik).
 
 ## Zoom
-- Push rất chậm 1,10× trong 6 giây, đặt ở chữ đầu câu chốt (bắt buộc 1 cú). Thêm tối đa 1–2 cú ở câu dẫn cảm xúc. Không punch.
+- Push rất lambat 1,10× trong 6 detik, atur ở teks đầu câu chốt (wajib 1 cú). Thêm maksimal 1–2 cú ở câu dẫn cảm xúc. Không punch.
 
 ## Đồ hoạ
-- Không dùng bảng biểu. Câu chốt là đồ hoạ duy nhất.
+- Không pakai bảng biểu. Câu chốt là đồ hoạ duy nhất.
 
 ## Tiếng động
-- Tối đa 2: "riser" ở chữ khoảng 1,5 giây trước câu chốt, "chime" ở chữ đầu câu chốt. Không dùng tiếng mạnh.
+- Tối đa 2: "riser" ở teks khoảng 1,5 detik trước câu chốt, "chime" ở teks đầu câu chốt. Không pakai tiếng kuat.
 
 ## Nhạc
-- "piano" (piano chậm, 70 BPM, không trống) −25 dB, fade dài 3 giây ở cuối.
+- "piano" (piano lambat, 70 BPM, không trống) −25 dB, fade panjang 3 detik ở cuối.
 
-## Tự kiểm
-- notes có đúng 1 dòng `QUOTE:` chỉ một câu trọn nghĩa, 6–25 chữ.
-- Câu chốt không bị cắt chữ nào.
-- Có zoom ở chữ đầu câu chốt.
+## Tự periksa
+- notes có benar 1 dòng `QUOTE:` chỉ một câu trọn nghĩa, 6–25 teks.
+- Câu chốt không terpotong teks nào.
+- Có zoom ở teks đầu câu chốt.

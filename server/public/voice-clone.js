@@ -1,5 +1,5 @@
-// "Giọng của tôi": nhân bản giọng người dùng (tải file hoặc thu âm bằng micro) → dùng như giọng có sẵn.
-// Tự chứa: tự nạp CSS, tạo 1 khối (window.LumVoices.el) mà audio-panel.js gắn ngay dưới ô "Giọng đọc".
+// "Suara saya": nhân bản suara pengguna (tải file hoặc thu âm bằng micro) → pakai như suara tersedia.
+// Tự chứa: tự nạp CSS, buat 1 khối (window.LumVoices.el) mà audio-panel.js gắn ngay dưới ô "Giọng baca".
 // API: GET/POST /api/voices/mine · PATCH/DELETE /api/voices/mine/:id · /api/voices/mine/:id/(sample|ref).wav
 (() => {
   const $ = (s, el = document) => el.querySelector(s);
@@ -24,7 +24,7 @@
   let formOpen = false;
   let editing = null; // id đang đổi tên
   let pollTimer = null;
-  // trạng thái form (giữ khi vẽ lại do đổi ngôn ngữ)
+  // status form (giữ khi vẽ lại do đổi bahasa)
   const F = { mode: 'file', blob: null, blobName: '', blobUrl: '', durS: null, name: '', consent: false, err: {}, sending: false, pct: 0 };
   let rec = null; // { mr, stream, t0, timer, chunks }
 
@@ -47,7 +47,7 @@
     player.play().then(() => setPlaying(btn)).catch(() => setPlaying(null));
   }
 
-  // ---------- dữ liệu ----------
+  // ---------- data ----------
   async function load() {
     try {
       const r = await fetch('/api/voices/mine');
@@ -63,13 +63,13 @@
     if (data.voices.some((v) => v.status === 'processing')) pollTimer = setTimeout(async () => {
       const before = new Map(data.voices.map((v) => [v.id, v.status]));
       await load();
-      // vừa xong → chọn luôn giọng này trong ô "Giọng đọc"
+      // vừa xong → pilih luôn suara này trong ô "Giọng baca"
       const fresh = data.voices.find((v) => before.get(v.id) === 'processing' && v.status === 'ready');
       if (fresh) { window.LumAudio?.reload(fresh.id); announce(t('vc.readyNote', { name: fresh.name })); }
       else if (data.voices.some((v) => before.get(v.id) === 'processing' && v.status !== 'processing')) window.LumAudio?.reload();
     }, 2500);
   }
-  // vùng đọc thông báo cho trình đọc màn hình + hiện chữ ngắn: giữ nguyên qua các lần vẽ lại
+  // vùng baca pemberitahuan cho trình baca layar + tampilkan teks pendek: pertahankan qua các lần vẽ lại
   const live = document.createElement('div');
   live.className = 'vc-live hint'; live.setAttribute('role', 'status'); live.setAttribute('aria-live', 'polite');
   const announce = (msg) => { live.textContent = msg; };
@@ -157,7 +157,7 @@
     el.appendChild(live);
   }
 
-  // ---------- kiểm phía máy (báo lỗi bằng ngôn ngữ giao diện) ----------
+  // ---------- periksa phía máy (báo galat bằng bahasa antarmuka) ----------
   function probeDuration(url) {
     return new Promise((res) => {
       const a = new Audio(); a.preload = 'metadata';
@@ -214,7 +214,7 @@
       clearInterval(rec.timer); rec = null;
       const blob = new Blob(chunks, { type: mr.mimeType || mime || 'audio/webm' });
       await setBlob(blob, `${t('vc.recFile')}${ext}`);
-      if (F.durS == null) F.durS = dur; // webm thu từ trình duyệt thường không ghi độ dài
+      if (F.durS == null) F.durS = dur; // webm thu từ browser thường không tulis panjang
       F.err.file = checkFile(); if (!F.err.file) delete F.err.file;
       render(); $('.vc-picked audio', el)?.focus();
     };
@@ -227,7 +227,7 @@
     render(); $('[data-act="recstop"]', el)?.focus();
   }
 
-  // ---------- gửi ----------
+  // ---------- kirim ----------
   function submit() {
     if (!validate()) { render(); const first = $('[aria-invalid="true"]', el); first?.focus(); return; }
     F.sending = true; F.pct = 0; render();
@@ -240,7 +240,7 @@
     x.upload.onprogress = (e) => { if (e.lengthComputable) { F.pct = Math.round((e.loaded / e.total) * 100); const b = $('.vc-form .ap-go', el); if (b) b.textContent = t('vc.sending', { pct: F.pct }); } };
     x.onload = () => {
       F.sending = false;
-      let j = {}; try { j = JSON.parse(x.responseText); } catch { /* bỏ qua */ }
+      let j = {}; try { j = JSON.parse(x.responseText); } catch { /* lewati */ }
       if (x.status === 202 || x.status === 200) {
         resetForm(); formOpen = false;
         announce(t('vc.processing', { name: j.name || '' }));

@@ -1,6 +1,6 @@
-// Bảng "Nhật ký": vì sao 1 job hỏng, không cần mở terminal. Dùng chung cho thẻ job (Dựng từ mẫu), thẻ edit, Studio
-// và mục "Nhật ký app" ở chân trang. API chỉ đọc (server/logs.mjs): GET /api/logs/(job|edit)/:id, /api/logs/server,
-// thêm ?download=1 để tải .txt. Server đã lọc bí mật; mọi chữ vào DOM bằng textContent.
+// Bảng "Nhật ký": vì sao 1 job hỏng, không cần buka terminal. Dùng chung cho thẻ job (Dựng từ mẫu), thẻ edit, Studio
+// và mục "Nhật ký app" ở chân trang. API chỉ baca (server/logs.mjs): GET /api/logs/(job|edit)/:id, /api/logs/server,
+// tambah ?download=1 để tải .txt. Server đã filter bí mật; mọi teks vào DOM bằng textContent.
 // Gọi: window.LumLog.open({ kind: 'job' | 'edit' | 'server', id, title? }) · LumLog.button(kind, id, failed) → <button>.
 (() => {
   const I = window.I18N;
@@ -118,7 +118,7 @@
     const b = dlg.querySelector('.logp-copy'); const txt = plainText();
     let ok = false;
     try { await navigator.clipboard.writeText(txt); ok = true; } catch {
-      // không có clipboard API (http, quyền): chọn chữ để người dùng Ctrl+C
+      // tidak ada clipboard API (http, quyền): pilih teks để pengguna Ctrl+C
       const pre = dlg.querySelector('.logp-raw'); const sel = getSelection(); const rg = document.createRange(); rg.selectNodeContents(pre); sel.removeAllRanges(); sel.addRange(rg);
     }
     b.textContent = t(ok ? 'log.copied' : 'log.copyManual');
@@ -133,12 +133,12 @@
     if (!dlg.open) dlg.showModal();
     load();
   }
-  /** Nút "Nhật ký" (failed → nổi màu cảnh báo, chữ "Xem lỗi"). */
+  /** Nút "Nhật ký" (failed → nổi màu peringatan, teks "Xem galat"). */
   function button(kind, id, failed, extraCls = '') {
     const b = h('button', `log-btn${failed ? ' bad' : ''}${extraCls ? ' ' + extraCls : ''}`, t(failed ? 'log.btnErr' : 'log.btn'), { type: 'button', 'data-log-kind': kind, 'data-log-id': id });
     return b;
   }
-  // mọi nút có data-log-kind (vẽ bằng HTML chuỗi ở app.js hoặc bằng button()) → mở bảng
+  // mọi nút có data-log-kind (vẽ bằng HTML chuỗi ở app.js hoặc bằng button()) → buka bảng
   document.addEventListener('click', (e) => {
     const b = e.target.closest?.('[data-log-kind]');
     if (!b) return;
